@@ -56,7 +56,7 @@ export interface Region {
 export interface Run {
   run_id: string
   arm: 'calculated' | 'ai'
-  brief: 'guided' | 'open' | null
+  brief: 'guided' | 'named' | 'open' | null
   model: string | null
   prompt_version: string | null
   params_version: string | null

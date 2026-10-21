@@ -8,9 +8,10 @@ import { notableRecords } from "./calculated/notableRecords.ts";
 import { reportingRate } from "./calculated/reportingRate.ts";
 import { coMovement } from "./calculated/coMovement.ts";
 import { AI_PARAMS, measureOpening, runAiArm } from "./ai/agent.ts";
-import { PROMPT_VERSION, briefText, systemPrompt, type Brief } from "./ai/prompt.ts";
+import { BRIEFS, PROMPT_VERSION, briefText, systemPrompt, type Brief } from "./ai/prompt.ts";
 import { AI_MODEL } from "../ingestion/config/anthropic.ts";
 import { scoreRun } from "./compare/score.ts";
+import { summarise } from "./compare/summarise.ts";
 import { manualBaseline } from "./baseline/manualRoute.ts";
 import { db } from "../db/pool.ts";
 
@@ -18,11 +19,13 @@ import { db } from "../db/pool.ts";
  * Analysis CLI.
  *
  *   npm run analyse -- calculated [1,2,3,4,5]       run the calculated arm for the given insights (default all built)
- *   npm run analyse -- ai-prompt <guided|open>      print the system prompt and brief (no API call)
+ *   npm run analyse -- ai-prompt <guided|named|open>   print the system prompt and brief (no API call)
  *   npm run analyse -- ai-estimate                  measure the fixed opening with count_tokens (free) and estimate cost
- *   npm run analyse -- ai <guided|open> [--repeat N] --confirm-spend   run the AI arm (paid)
+ *   npm run analyse -- ai <guided|named|open> [--repeat N] --confirm-spend   run the AI arm (paid)
  *   npm run analyse -- compare <aiRunId> [calculatedRunId]   score an AI run (default: latest calculated run)
  *   npm run analyse -- baseline [calculatedRunId]   model the manual route to the same insights (no API call)
+ *   npm run analyse -- summarise [calculatedRunId]  pool every run per brief under the current prompt: intervals,
+ *                                                   consistency, adjudication sheets (data/evaluation)
  *
  * Each invocation is one row in analysis.runs, carrying the parameters and the exact corpus it read.
  */
@@ -53,6 +56,13 @@ async function runCalculated(which: string[]): Promise<void> {
   }
 }
 
+async function latestFullCalculatedRun(): Promise<string> {
+  const calcId = (await db().query<{ run_id: string }>(`select run_id from analysis.runs where arm = 'calculated' and status = 'done'
+     and params->'insights' @> '["1","2","3","4","5"]' order by started_at desc limit 1`)).rows[0]?.run_id;
+  if (!calcId) throw new Error("no completed calculated run with all five insights");
+  return calcId;
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const [command, list] = args.filter((a) => !a.startsWith("--"));
@@ -61,8 +71,8 @@ async function main(): Promise<void> {
     return i === -1 ? undefined : (args[i + 1] && !args[i + 1]!.startsWith("--") ? args[i + 1] : "true");
   };
   const brief = (b: string | undefined): Brief => {
-    if (b !== "guided" && b !== "open") throw new Error('brief must be "guided" or "open"');
-    return b;
+    if (!BRIEFS.includes(b as Brief)) throw new Error(`brief must be one of ${BRIEFS.join(", ")}`);
+    return b as Brief;
   };
   switch (command) {
     case "ai-prompt":
@@ -73,7 +83,7 @@ async function main(): Promise<void> {
     case "ai-estimate": {
       const p = AI_PARAMS.pricePerMTok;
       console.log(`${AI_MODEL}, prompt ${PROMPT_VERSION}, effort ${AI_PARAMS.effort}, caps: ${AI_PARAMS.maxTurns} turns / $${AI_PARAMS.maxCostUsd}`);
-      for (const b of ["guided", "open"] as const) {
+      for (const b of BRIEFS) {
         const opening = await measureOpening(b);
         // A rough envelope, not a quote: T turns, the conversation growing by G tokens per turn
         // (tool results plus the assistant's own turn), O output tokens per turn. History is re-read
@@ -113,11 +123,13 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(summary, null, 2));
       break;
     }
+    case "summarise": {
+      const calcId = list ?? (await latestFullCalculatedRun());
+      console.log(JSON.stringify(await summarise(calcId), null, 2));
+      break;
+    }
     case "baseline": {
-      const calcId = list ??
-        (await db().query<{ run_id: string }>(`select run_id from analysis.runs where arm = 'calculated' and status = 'done'
-           and params->'insights' @> '["1","2","3","4","5"]' order by started_at desc limit 1`)).rows[0]?.run_id;
-      if (!calcId) throw new Error("no completed calculated run with all five insights");
+      const calcId = list ?? (await latestFullCalculatedRun());
       const { baselineId, steps, totals, platform } = await manualBaseline(calcId);
       for (const s of steps) console.log(`#${s.insight} ${String(s.units).padStart(6)} × ${JSON.stringify(s.perUnit)}  ${s.step}`);
       console.log(JSON.stringify({ baselineId, totals, platform }, null, 2));
@@ -127,7 +139,7 @@ async function main(): Promise<void> {
       await runCalculated(list ? list.split(",").map((s) => s.trim()) : Object.keys(CALCULATED));
       break;
     default:
-      throw new Error(`unknown command "${command}" — use: calculated | ai-prompt | ai-estimate | ai | compare | baseline`);
+      throw new Error(`unknown command "${command}" — use: calculated | ai-prompt | ai-estimate | ai | compare | baseline | summarise`);
   }
 }
 

@@ -36,8 +36,19 @@ import { executeReadOnly } from "../ai/queryTool.ts";
  * 2026-10-04.3: insight #4 (co_movement), matched on region; flag and the decline/increase counts
  * compared. Discovery adds the co_decline regions, found when an AI insight is set in that region
  * or names it.
+ *
+ * 2026-10-21.1, for the named brief (the insights by name, no definitions) and for the open brief:
+ *  - reproduction is reported for named runs as well as guided;
+ *  - agreement (guided and named): each taxon or regional insight of a computed type is matched to
+ *    the calculated insight of the same type, taxon and region whatever its period, and the flag
+ *    (or silent-species kind) compared — the evaluation design's "direction and whether a flag is
+ *    raised", which a run that chose its own windows can still be held to;
+ *  - coverage (every brief): each AI insight is corroborated (the calculated arm flags one of its
+ *    taxa, or something in its region for a region-only insight), beyond (it names taxa or a region
+ *    the calculated arm does not flag) or thematic (no taxon or region: data, coverage, method).
+ *    Beyond and thematic insights are what hand adjudication samples from.
  */
-export const SCORER_VERSION = "2026-10-04.3";
+export const SCORER_VERSION = "2026-10-21.1";
 const PRIORITY_K = 15;
 
 interface Row {
@@ -257,6 +268,43 @@ export async function scoreRun(aiRunId: string, calculatedRunId: string): Promis
   }
   const aiOnTaxaNotFlagged = ai.filter((r) => r.taxon_concept_id && !calc.some((c) => c.taxon_concept_id === r.taxon_concept_id && (c.figures.kind || c.figures.flag || c.insight_type === "notable_record"))).length;
 
+  // --- Agreement: same type, taxon and region, any period ---
+  const flagOf = (r: Row) => (r.insight_type === "silent_species" ? r.figures.kind : r.figures.flag) ?? null;
+  const calcByPlace = new Map<string, Row[]>();
+  for (const c of calc) {
+    const k = `${c.insight_type}|${c.taxon_concept_id ?? ""}|${c.region ?? ""}`;
+    calcByPlace.set(k, [...(calcByPlace.get(k) ?? []), c]);
+  }
+  const agreementRows: unknown[] = [];
+  let placed = 0, placedMatched = 0, flagAgrees = 0;
+  for (const r of ai) {
+    if (r.insight_type === "other" || (r.taxon_concept_id === null && r.region === null)) continue;
+    placed++;
+    const cands = calcByPlace.get(`${r.insight_type}|${r.taxon_concept_id ?? ""}|${r.region ?? ""}`) ?? [];
+    if (cands.length) placedMatched++;
+    const a = flagOf(r);
+    // Notable records carry no flag: a match on taxon and region is agreement.
+    const agrees = r.insight_type === "notable_record" ? cands.length > 0 : cands.some((c) => {
+      const b = flagOf(c);
+      return b === a || (r.insight_type === "silent_species" && a === "evidence_gap" && c.figures.evidence_gap === true);
+    });
+    if (agrees) flagAgrees++;
+    agreementRows.push({ insight_id: r.insight_id, type: r.insight_type, ai_flag: a, calculated: cands.map((c) => ({ insight_id: c.insight_id, flag: flagOf(c) })), agrees });
+  }
+
+  // --- Coverage: corroborated, beyond, or thematic ---
+  const flagged = (c: Row) => Boolean(c.figures.kind || c.figures.flag || c.insight_type === "notable_record");
+  const flaggedTaxa = new Set(calc.filter(flagged).map((c) => c.taxon_concept_id).filter(Boolean));
+  const flaggedRegions = new Set(calc.filter(flagged).map((c) => c.region).filter(Boolean));
+  const coverageRows = ai.map((r) => {
+    const taxa = taxaOf(r);
+    const cls = taxa.length ? (taxa.some((t) => flaggedTaxa.has(t)) ? "corroborated" : "beyond")
+      : r.region ? (flaggedRegions.has(r.region) ? "corroborated" : "beyond")
+      : r.insight_type !== "other" ? "headline" : "thematic";
+    return { insight_id: r.insight_id, class: cls };
+  });
+  const coverage = Object.fromEntries(["corroborated", "beyond", "thematic", "headline"].map((k) => [k, coverageRows.filter((c) => c.class === k).length]));
+
   // --- Grounding ---
   const queryIds = [...new Set(ai.flatMap((r) => r.query_ids.map(Number)))];
   const logged = queryIds.length
@@ -293,7 +341,7 @@ export async function scoreRun(aiRunId: string, calculatedRunId: string): Promis
     scorer_version: SCORER_VERSION,
     brief: run.brief,
     ai_insights: ai.length,
-    reproduction: run.brief === "guided"
+    reproduction: run.brief !== "open"
       ? {
           matched, unmatched,
           figure_agreement: pct(figuresAgree, figuresTotal),
@@ -304,6 +352,8 @@ export async function scoreRun(aiRunId: string, calculatedRunId: string): Promis
     discovery_recall_overall: pct(Object.values(discovery).reduce((a, v) => a + v.found, 0), Object.values(discovery).reduce((a, v) => a + v.of, 0)),
     discovery_recall_by_mention: pct(Object.values(discovery).reduce((a, v) => a + v.mentioned, 0), Object.values(discovery).reduce((a, v) => a + v.of, 0)),
     ai_insights_on_taxa_the_calculated_arm_did_not_flag: aiOnTaxaNotFlagged,
+    agreement: run.brief !== "open" ? { insights: placed, matched: placedMatched, flag_agrees: flagAgrees, share: pct(flagAgrees, placed) } : null,
+    coverage,
     grounding: {
       queries_cited: queryIds.length,
       queries_reproduced: queriesReproduced,
@@ -312,7 +362,7 @@ export async function scoreRun(aiRunId: string, calculatedRunId: string): Promis
       insights_fully_grounded: pct(insightsFullyGrounded, ai.length),
     },
   };
-  const details = { reproduction, discovery, grounding };
+  const details = { reproduction, discovery, grounding, agreement: agreementRows, coverage: coverageRows };
   await db().query(
     "insert into analysis.comparisons (ai_run_id, calculated_run_id, scorer_version, summary, details) values ($1, $2, $3, $4, $5)",
     [aiRunId, calculatedRunId, SCORER_VERSION, JSON.stringify(summary), JSON.stringify(details)],

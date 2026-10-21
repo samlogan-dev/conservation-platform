@@ -5,7 +5,7 @@ import { db } from "../../db/pool.ts";
 import { AI_MODEL, makeAnthropic } from "../../ingestion/config/anthropic.ts";
 import { INGESTION } from "../../ingestion/config/ingestion.ts";
 import { type Insight, type InsightType, finishRun, insertInsights, startRun } from "../runs.ts";
-import { type Brief, PROMPT_VERSION, briefText, systemPrompt, tools } from "./prompt.ts";
+import { type Brief, PROMPT_VERSION, briefText, promptHash, systemPrompt, tools } from "./prompt.ts";
 import { formatForModel, runQuery } from "./queryTool.ts";
 
 /**
@@ -63,7 +63,7 @@ async function validateInsight(
   regions: Set<string>,
 ): Promise<Insight | string> {
   const types: InsightType[] = ["silent_species", "range_change", "reporting_rate", "co_movement", "notable_record", "other"];
-  const insightType = brief === "guided" ? input.insight_type : "other";
+  const insightType = brief === "open" ? "other" : input.insight_type;
   if (!types.includes(insightType as InsightType)) return `insight_type must be one of ${types.join(", ")}`;
   if (brief === "open" && (typeof input.category !== "string" || !input.category.trim())) return "category is required";
   if (!isDate(input.period_start) || !isDate(input.period_end)) return "period_start and period_end must be YYYY-MM-DD dates";
@@ -139,10 +139,13 @@ export async function runAiArm(brief: Brief, options: { onProgress?: (m: string)
     (await db().query<{ r: string }>("select distinct ibra_region as r from corpus.occurrences where ibra_region is not null")).rows.map((x) => x.r),
   );
 
-  const runId = await startRun({ arm: "ai", brief, params: AI_PARAMS, model: AI_MODEL, promptVersion: PROMPT_VERSION });
+  const opening = briefText(brief);
+  const runId = await startRun({
+    arm: "ai", brief, params: { ...AI_PARAMS, promptHash: promptHash(system, toolDefs, opening) }, model: AI_MODEL, promptVersion: PROMPT_VERSION,
+  });
   log(`ai run ${runId} — ${brief} brief, ${AI_MODEL}, prompt ${PROMPT_VERSION}`);
 
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: briefText(brief) }];
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: opening }];
   const usage: Usage = { requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
   let turns = 0;
   let queries = 0;

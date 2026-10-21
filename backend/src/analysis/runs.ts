@@ -54,7 +54,7 @@ async function corpusDescription(client: pg.PoolClient | pg.Pool): Promise<unkno
 
 export async function startRun(args: {
   arm: "calculated" | "ai";
-  brief?: "guided" | "open";
+  brief?: "guided" | "named" | "open";
   params: unknown;
   model?: string;
   promptVersion?: string;

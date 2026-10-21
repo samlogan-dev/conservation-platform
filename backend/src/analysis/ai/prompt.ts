@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { createHash } from "node:crypto";
 import { db } from "../../db/pool.ts";
 import { CALCULATED_PARAMS as C, monthBounds } from "../params.ts";
 import { QUERY_LIMITS } from "./queryTool.ts";
@@ -7,14 +8,20 @@ import { QUERY_LIMITS } from "./queryTool.ts";
  * The AI arm's prompts and tools — research methodology, so versioned: change any text here and
  * bump PROMPT_VERSION. The version is written into every run (analysis.runs.prompt_version).
  *
- * Two briefs share one system prompt:
+ * Three briefs share one system prompt:
  *  - guided: the insights the calculated arm computes, defined exactly (windows and thresholds are
  *    generated from CALCULATED_PARAMS, so the two arms cannot drift apart) — a reproduction test;
+ *  - named: the same five insights by name and by what each tells a practitioner, with no windows,
+ *    thresholds, grids or formulas — the AI chooses its own method. Splits the guided–open gap
+ *    into what naming the insights does and what defining them does;
  *  - open: what a practitioner should know, with no mention of the insights and no insight-type
  *    field in its recording tool, so neither the prompt nor the tool schema hints at what the
  *    calculated arm looks for — a discovery test.
  */
-export const PROMPT_VERSION = "ai-2026-10-04.4";
+export const PROMPT_VERSION = "ai-2026-10-21.1";
+// ai-2026-10-21.1: adds the named brief. The system prompt and the guided and open briefs are
+// unchanged from ai-2026-10-04.4, so runs of those briefs pool across the two versions — checked
+// by promptHash, which every run now records (and which earlier runs' transcripts reproduce).
 // ai-2026-10-04.4: the guided brief adds insight #4, co_movement.
 // ai-2026-10-04.3: effort_cells has a taxon_group; the guided brief adds insight #3,
 // reporting_rate.
@@ -25,7 +32,8 @@ export const PROMPT_VERSION = "ai-2026-10-04.4";
 // dataset_kind as the managed marker; related_taxa lets one insight name several taxa; the guided
 // brief fixes notable-record reason labels and range change on wild records.
 
-export type Brief = "guided" | "open";
+export type Brief = "guided" | "named" | "open";
+export const BRIEFS: Brief[] = ["guided", "named", "open"];
 
 /** Hand-written meaning for each corpus relation; columns come from the live catalogue. */
 const RELATION_NOTES: Record<string, string> = {
@@ -111,6 +119,32 @@ export function briefText(brief: Brief): string {
 Investigate as you judge best and record each insight worth their attention — aim for the most important 20 to 40. For each, be explicit about confidence and about any data artefact that could explain the pattern.`;
   }
 
+  if (brief === "named") {
+    // Each insight as CLAUDE.md's "what it tells a practitioner" column states it; the guided
+    // brief adds the calculated-arm measure. The flag and kind labels are vocabulary for matching,
+    // not definitions.
+    return `Report month: ${C.reportMonth} (${mStart} to ${mEnd}). A conservation practitioner wants the five insights below from this data. How to compute each is your decision — the time windows, the baseline, thresholds, grid, effort correction and which records count. Choose what you can defend, and state the definition you used in each insight's confidence field. Record them with record_insight, using the insight_type given. "Analysable" means corpus.analysable_occurrences.
+
+## 1. silent_species
+Which threatened taxa have gone quiet, or have too little data to judge, nationally and by IBRA region — where to direct survey effort, and possible losses. Kinds: "silent", "evidence_gap", "regional_silence".
+
+## 2. range_change
+Whether a taxon's footprint is contracting, in the metrics listing assessments are written in. Flags: "contraction", "expansion".
+
+## 3. notable_record
+What is new in ${C.reportMonth}: records outside a taxon's known range or season, in new places, or in a region for the first time.
+
+## 4. reporting_rate
+Whether a taxon is recorded less relative to overall survey activity — the nearest occurrence data gets to "is it declining" — nationally and by IBRA region. Flags: "decline", "increase".
+
+## 5. co_movement
+IBRA regions where several threatened taxa shifted together. Flags: "co_decline", "co_increase".
+
+For each of insights 1, 2, 4 and 5, record headline insights with the number of taxa (or, for 5, regions) of each kind or flag (taxon and region null; figures {kind or flag, count}). Then record individual insights for the most important cases: up to 15 per kind or flag, and for notable_record up to 30, one per taxon and IBRA region. Put the kind or flag in figures as "kind" or "flag".
+
+Beyond these, record anything else a practitioner should know as insight_type "other".`;
+  }
+
   return `Report month: ${C.reportMonth} (${mStart} to ${mEnd}). Compute the five insights below exactly as defined and record them with record_insight, using the insight_type given. "Analysable" means corpus.analysable_occurrences. The statistical tier is taxa with statistical_tier = true in corpus.taxon_tiers.
 
 ## 1. silent_species — period ${lookbackStart} to ${mEnd}
@@ -175,9 +209,18 @@ const INSIGHT_PROPERTIES = {
   query_ids: { type: "array", items: { type: "integer" }, description: "The run_sql query_ids whose results support this insight." },
 } as const;
 
+/**
+ * A hash of everything the model is given before its first turn. Runs with equal hashes saw the
+ * same prompt whatever their PROMPT_VERSION; a run transcript (system, tools, first message)
+ * reproduces it, so it can be checked for runs made before it was recorded.
+ */
+export function promptHash(system: string, toolDefs: unknown, brief: string): string {
+  return createHash("sha256").update(JSON.stringify({ system, tools: toolDefs, brief })).digest("hex").slice(0, 16);
+}
+
 export function tools(brief: Brief): Anthropic.Tool[] {
   const record: Anthropic.Tool =
-    brief === "guided"
+    brief !== "open"
       ? {
           name: "record_insight",
           description: "Record one insight. Every figure must come from the cited queries.",

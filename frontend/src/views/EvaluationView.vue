@@ -8,7 +8,8 @@ import AsyncState from '@/components/AsyncState.vue'
 
 /**
  * The AI arm against the calculated arm — the evaluation design in CLAUDE.md, per run: reproduction
- * (guided brief), discovery (both, mainly open) and grounding (both).
+ * and flag agreement (guided and named briefs), discovery and coverage (all, mainly open) and
+ * grounding (all).
  */
 const { data, loading, error } = useAsync(() => portalApi.runs())
 const baseline = useAsync(() => portalApi.baseline())
@@ -30,6 +31,10 @@ const groups = computed(() => {
 const headline = (r: Run) => {
   const h = r.score?.reproduction?.headline_counts as { agrees: boolean }[] | undefined
   return h ? `${h.filter((x) => x.agrees).length}/${h.length}` : '—'
+}
+const beyond = (r: Run) => {
+  const c = r.score?.coverage as Record<string, number> | undefined
+  return c ? `${(c.beyond ?? 0) + (c.thematic ?? 0)}` : '—'
 }
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? '—' : `${(x * 100).toFixed(1)}%`)
 const cost = (r: Run) => (r.usage?.estimatedCostUsd !== undefined ? `$${Number(r.usage.estimatedCostUsd).toFixed(2)}` : '—')
@@ -85,12 +90,15 @@ const totalCost = computed(() => aiRuns.value.reduce((a, r) => a + Number(r.usag
       <p>
         An AI analyst (Claude Opus 5.5) with read-only SQL access to the same database is compared with the calculated
         arm, which is the reference, not the truth. Under the <strong>guided</strong> brief it is asked for the five insights
-        by definition; under the <strong>open</strong> brief it is asked only what a practitioner should know.
+        by definition; under the <strong>named</strong> brief for the same five by name and purpose only, choosing its own
+        method; under the <strong>open</strong> brief only what a practitioner should know.
       </p>
       <p class="text-sm">
         <strong>Headline</strong>: headline counts matching exactly. <strong>Figures</strong>: per-taxon figures agreeing.
-        <strong>Discovery</strong>: share of the calculated arm’s top findings the AI surfaced. <strong>Grounded</strong>:
-        numbers that re-run from the AI’s own logged queries.
+        <strong>Flags</strong>: taxon and regional insights whose flag matches the calculated arm’s for the same taxon and
+        region, whatever the period. <strong>Discovery</strong>: share of the calculated arm’s top findings the AI surfaced.
+        <strong>Beyond</strong>: insights on taxa or regions the calculated arm does not flag, or on no taxon at all — what
+        hand adjudication samples. <strong>Grounded</strong>: numbers that re-run from the AI’s own logged queries.
       </p>
     </div>
     <AsyncState :loading="loading" :error="error">
@@ -106,7 +114,9 @@ const totalCost = computed(() => aiRuns.value.reduce((a, r) => a + Number(r.usag
                 <th class="px-2 py-1.5 font-medium">Insights</th>
                 <th class="px-2 py-1.5 font-medium">Headline</th>
                 <th class="px-2 py-1.5 font-medium">Figures</th>
+                <th class="px-2 py-1.5 font-medium">Flags</th>
                 <th class="px-2 py-1.5 font-medium">Discovery</th>
+                <th class="px-2 py-1.5 font-medium">Beyond</th>
                 <th class="px-2 py-1.5 font-medium">Grounded</th>
                 <th class="px-2 py-1.5 font-medium">Turns</th>
                 <th class="px-2 py-1.5 font-medium">Cost</th>
@@ -121,7 +131,9 @@ const totalCost = computed(() => aiRuns.value.reduce((a, r) => a + Number(r.usag
                 <td class="px-2 py-1.5">{{ fmt(r.insights) }}</td>
                 <td class="px-2 py-1.5">{{ headline(r) }}</td>
                 <td class="px-2 py-1.5">{{ pct(r.score?.reproduction?.figure_agreement) }}</td>
+                <td class="px-2 py-1.5">{{ pct(r.score?.agreement?.share) }}</td>
                 <td class="px-2 py-1.5">{{ pct(r.score?.discovery_recall_overall) }}</td>
+                <td class="px-2 py-1.5">{{ beyond(r) }}</td>
                 <td class="px-2 py-1.5">{{ pct(r.score?.grounding?.numbers_grounded) }}</td>
                 <td class="px-2 py-1.5">{{ r.usage?.turns ?? '—' }}</td>
                 <td class="px-2 py-1.5">{{ cost(r) }}</td>
