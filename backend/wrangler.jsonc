@@ -1,0 +1,28 @@
+// The hosted researcher preview: one Worker serving the built site (frontend/dist) as static
+// assets and the portal API at /api/*, reading Supabase Postgres (Sydney) through Hyperdrive.
+// Access is gated by a Cloudflare Access application on the workers.dev hostname.
+// Deploy: see docs/deploy.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "conservation-preview",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "52e3a16643f14f289e0a3638a0e91116",
+      // `wrangler dev` talks to the local Docker database instead.
+      "localConnectionString": "postgres://platform:platform@localhost:54329/platform"
+    }
+  ],
+  "observability": { "enabled": true }
+}

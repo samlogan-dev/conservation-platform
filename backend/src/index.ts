@@ -3,6 +3,11 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import "dotenv/config";
 import { portal } from "./api/portal.ts";
+import { db } from "./db/pool.ts";
+import { setDefaultDb } from "./db/portalDb.ts";
+
+// Local (Node) entry. The Cloudflare Worker entry is worker.ts.
+setDefaultDb(db);
 
 // strict: false so `/api/x` and `/api/x/` both match.
 const app = new Hono({ strict: false });
@@ -18,7 +23,7 @@ app.use(
   "/*",
   cors({
     origin: origins,
-    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowMethods: ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
     exposeHeaders: ["X-Conversation-Id"],
     credentials: true,

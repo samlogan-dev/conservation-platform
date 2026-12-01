@@ -69,3 +69,7 @@ pnpm-debug.log*
 # only manifests are tracked by default: a manifest carries the sha256 of every page, enough to
 # verify a re-fetch or an archived copy byte for byte. Un-ignore a run explicitly to track it.
 backend/data/snapshots/*/*/pages/
+
+# Wrangler local state
+.wrangler/
+backend/.wrangler/

@@ -15,11 +15,12 @@ const num = (name: string, fallback: number): number => {
 export const INGESTION = {
   /**
    * Ethics pillar 1 requires an identifying User-Agent naming the project and a contact
-   * address, so a source operator who objects to this traffic can reach someone.
+   * address, so a source operator who objects to this traffic can reach someone. The contact is
+   * not committed: set INGESTION_USER_AGENT in backend/.env before any harvest.
    */
   userAgent:
     process.env.INGESTION_USER_AGENT ??
-    "ConservationReportingPlatform/0.1 (UTS Honours research; +mailto:sam@samlogan.com.au)",
+    "ConservationReportingPlatform/0.2 (threatened-species reporting; contact: set INGESTION_USER_AGENT)",
 
   /** Ethics pillar 1: >= 1000ms between requests to the same host. */
   minRequestIntervalMs: num("INGESTION_MIN_INTERVAL_MS", 1100),

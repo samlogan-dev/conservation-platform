@@ -1,7 +1,7 @@
 {
   "name": "platform-backend",
   "version": "1.0.0",
-  "description": "Hono API for the endangered species conservation reporting platform",
+  "description": "Hono API and data pipeline for the Conservation Reporting Platform",
   "main": "src/index.ts",
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -10,13 +10,15 @@
     "typecheck": "tsc --noEmit",
     "ingest": "tsx src/ingestion/cli.ts",
     "db:migrate": "tsx src/db/migrate.ts",
-    "analyse": "tsx src/analysis/cli.ts"
+    "analyse": "tsx src/analysis/cli.ts",
+    "publish:build": "psql \"${DATABASE_URL:-postgres://platform:platform@localhost:54329/platform}\" -v ON_ERROR_STOP=1 -f db/publish/build.sql",
+    "publish:push": "bash ../scripts/push-to-supabase.sh",
+    "deploy": "npm --prefix ../frontend run build && wrangler deploy"
   },
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",
     "@hono/node-server": "^2.1.1",
-    "@supabase/supabase-js": "^2.112.4",
     "csv-parse": "^7.0.3",
     "dotenv": "^17.4.2",
     "hono": "^4.13.5",
@@ -28,7 +30,8 @@
     "@types/pg": "^8.23.1",
     "@types/yauzl": "^3.4.0",
     "tsx": "^4.23.12",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "wrangler": "^4.169.1"
   },
   "private": true
 }
