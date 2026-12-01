@@ -9,6 +9,12 @@ const routes = [
   { path: "/taxa/:id(.*)", name: "taxon", component: () => import("@/views/TaxonView.vue") },
   { path: "/evaluation", name: "evaluation", component: () => import("@/views/EvaluationView.vue") },
   { path: "/runs/:id", name: "run", component: () => import("@/views/RunView.vue") },
+  {
+    path: "/how-it-works",
+    name: "how-it-works",
+    component: () => import("@/views/HowItWorksView.vue"),
+    meta: { fullBleed: true, theme: "night" },
+  },
 ];
 
 const router = createRouter({

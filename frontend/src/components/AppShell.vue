@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 
 const nav = [
   { to: '/', label: 'Report' },
   { to: '/regions', label: 'Bioregions' },
   { to: '/evaluation', label: 'Evaluation' },
+  { to: '/how-it-works', label: 'How it works' },
 ]
+
+// Full-bleed pages (How it works) draw edge to edge on their own dark theme.
+const route = useRoute()
+const fullBleed = computed(() => route.meta.fullBleed === true)
+const night = computed(() => route.meta.theme === 'night')
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col">
+  <div class="flex min-h-screen flex-col bg-background text-foreground" :class="{ 'dark theme-night': night }">
     <header class="border-b bg-background/95 backdrop-blur">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
         <RouterLink to="/" class="flex items-center gap-2 font-semibold">
@@ -21,7 +28,7 @@ const nav = [
             v-for="item in nav"
             :key="item.to"
             :to="item.to"
-            class="rounded-md px-2.5 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            class="whitespace-nowrap rounded-md px-2.5 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             active-class="!text-foreground bg-muted"
             :exact-active-class="item.to === '/' ? '!text-foreground bg-muted' : undefined"
           >
@@ -31,7 +38,7 @@ const nav = [
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+    <main :class="fullBleed ? 'w-full flex-1' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-8'">
       <slot />
     </main>
 

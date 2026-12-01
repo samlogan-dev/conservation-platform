@@ -89,6 +89,16 @@
   --brand: oklch(0.75 0.1 155);
 }
 
+/* The How it works page: the dark theme, on night eucalypt rather than near-black. */
+.theme-night {
+  --background: #0e2629;
+  --foreground: #e6eee8;
+  --muted: #17363a;
+  --muted-foreground: #93ada3;
+  --border: rgb(230 238 232 / 0.1);
+  --brand: #84d2a6;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
