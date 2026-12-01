@@ -6,10 +6,11 @@ import { fmt } from '@/lib/insights'
 import { useAsync } from '@/lib/useAsync'
 import AsyncState from '@/components/AsyncState.vue'
 import InsightRow from '@/components/InsightRow.vue'
+import NotFound from '@/components/NotFound.vue'
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data, loading, error } = useAsync(
+const { data, loading, error, status } = useAsync(
   async () => {
     const [run, insights] = await Promise.all([portalApi.run(id.value), portalApi.insights({ run: id.value, limit: 500 })])
     return { ...run, insights: insights.items }
@@ -23,7 +24,13 @@ const pct = (x: number | null | undefined) => (x === null || x === undefined ? '
 </script>
 
 <template>
-  <AsyncState :loading="loading" :error="error">
+  <NotFound v-if="status === 404 || status === 400" title="This run isn’t available in the preview">
+    The researcher preview holds only the calculated runs behind the report. The AI-arm runs from the honours evaluation
+    aren’t in its database; their scored results are summarised on the
+    <RouterLink to="/evaluation" class="underline">evaluation page</RouterLink>, and the method is on
+    <RouterLink to="/methods#evaluation" class="underline">Methods</RouterLink>.
+  </NotFound>
+  <AsyncState v-else :loading="loading" :error="error">
     <div v-if="data">
       <RouterLink to="/evaluation" class="text-sm text-muted-foreground hover:underline">← Evaluation</RouterLink>
       <h1 class="mt-2 text-2xl font-semibold">

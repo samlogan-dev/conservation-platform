@@ -1,20 +1,29 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
-import { portalApi } from '@/apis/portal'
+import { insightsCsvUrl, portalApi } from '@/apis/portal'
 import { fmt } from '@/lib/insights'
 import { useAsync } from '@/lib/useAsync'
 import AsyncState from '@/components/AsyncState.vue'
 import InsightRow from '@/components/InsightRow.vue'
 import RegionMap from '@/components/RegionMap.vue'
 import TimeBars from '@/components/TimeBars.vue'
+import CsvLink from '@/components/CsvLink.vue'
+import FeedbackButton from '@/components/FeedbackButton.vue'
+import NotFound from '@/components/NotFound.vue'
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data, loading, error } = useAsync(async () => {
+const { data, loading, error, status } = useAsync(async () => {
   const [taxon, series] = await Promise.all([portalApi.taxon(id.value), portalApi.taxonSeries(id.value)])
   return { ...taxon, series }
 }, [id])
+
+const csvUrl = computed(() => insightsCsvUrl({ taxon: id.value }))
+const feedbackContext = computed(() => ({
+  taxon_concept_id: id.value,
+  subject: data.value ? String(data.value.taxon.vernacular_name ?? data.value.taxon.scientific_name ?? id.value) : id.value,
+}))
 
 const yearPoints = computed(() =>
   (data.value?.series.years ?? []).map((y) => ({ x: String(y.year), y: y.records, part: y.wild })),
@@ -50,14 +59,30 @@ function regionTip(name: string) {
 </script>
 
 <template>
-  <AsyncState :loading="loading" :error="error">
+  <NotFound v-if="status === 404" what="taxon">
+    We have no nationally threatened taxon with that identifier. Try the search above, or
+    <RouterLink to="/species" class="underline">browse all threatened species</RouterLink>.
+  </NotFound>
+  <AsyncState v-else :loading="loading" :error="error">
     <div v-if="data">
-      <RouterLink to="/" class="text-sm text-muted-foreground hover:underline">← Report</RouterLink>
+      <RouterLink to="/species" class="text-sm text-muted-foreground hover:underline">← Species</RouterLink>
       <h1 class="mt-2 text-2xl font-semibold">{{ data.taxon.vernacular_name ?? data.taxon.scientific_name }}</h1>
       <p class="text-muted-foreground">
         <span class="italic">{{ data.taxon.scientific_name }}</span> · {{ data.taxon.national_status ?? 'status unknown' }} ·
         {{ data.taxon.family }}
       </p>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <FeedbackButton :context="feedbackContext" label="Comment on this species" variant="outline" />
+        <CsvLink :href="csvUrl" label="Download findings (CSV)" />
+        <a
+          :href="`https://bie.ala.org.au/species/${id}`"
+          target="_blank"
+          rel="noopener"
+          class="text-sm text-muted-foreground underline hover:text-foreground"
+        >
+          Species page on the Atlas
+        </a>
+      </div>
       <dl class="mt-4 grid max-w-xl grid-cols-3 gap-3 text-sm">
         <div class="rounded-lg border p-3"><dt class="text-xs text-muted-foreground">Records since 2015</dt><dd class="text-lg font-semibold">{{ fmt(data.taxon.records_since_2015) }}</dd></div>
         <div class="rounded-lg border p-3"><dt class="text-xs text-muted-foreground">Last record</dt><dd class="text-lg font-semibold">{{ data.taxon.last_record_day ?? '—' }}</dd></div>
@@ -100,6 +125,10 @@ function regionTip(name: string) {
 
       <section class="mt-8">
         <h2 class="text-lg font-semibold">Calculated findings</h2>
+        <p class="text-sm text-muted-foreground">
+          Signals to investigate, not a listing assessment. Each links to how it is calculated; tell us if one is wrong.
+          <RouterLink to="/methods" class="underline">Methods and caveats</RouterLink>
+        </p>
         <p v-if="!data.insights.length" class="text-sm text-muted-foreground">No findings for this taxon in the current report.</p>
         <ul class="divide-y"><InsightRow v-for="i in data.insights" :key="i.insight_id" :insight="i" show-type /></ul>
       </section>

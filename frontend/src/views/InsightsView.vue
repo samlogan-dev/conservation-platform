@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
-import { portalApi, type InsightType } from '@/apis/portal'
-import { INSIGHT_META, fmt } from '@/lib/insights'
+import { insightsCsvUrl, portalApi, type InsightQuery, type InsightType } from '@/apis/portal'
+import { GROUP_LABELS, INSIGHT_META, SPECIES_GROUPS, fmt } from '@/lib/insights'
 import { useAsync } from '@/lib/useAsync'
 import AsyncState from '@/components/AsyncState.vue'
 import InsightRow from '@/components/InsightRow.vue'
+import MethodsLink from '@/components/MethodsLink.vue'
+import CsvLink from '@/components/CsvLink.vue'
 
 const route = useRoute()
 const type = computed(() => route.params.type as Exclude<InsightType, 'other'>)
@@ -38,18 +40,19 @@ const sort = computed(() => {
   return meta.value.defaultSort
 })
 
+/** The current filters, shared by the list and its CSV export. */
+const filters = computed<InsightQuery>(() => ({
+  type: type.value,
+  label: label.value === '__unflagged' ? 'none' : label.value || undefined,
+  region: scope.value || undefined,
+  group: group.value || undefined,
+  q: debounced.value || undefined,
+  sort: sort.value,
+}))
+const csvUrl = computed(() => insightsCsvUrl(filters.value))
+
 const { data, loading, error } = useAsync(
-  () =>
-    portalApi.insights({
-      type: type.value,
-      label: label.value === '__unflagged' ? 'none' : label.value || undefined,
-      region: scope.value || undefined,
-      group: group.value || undefined,
-      q: debounced.value || undefined,
-      sort: sort.value,
-      limit: PAGE,
-      offset: page.value * PAGE,
-    }),
+  () => portalApi.insights({ ...filters.value, limit: PAGE, offset: page.value * PAGE }),
   [type, label, scope, group, debounced, page],
 )
 const showScope = computed(() => ['reporting_rate', 'silent_species'].includes(type.value))
@@ -61,6 +64,10 @@ const showGroup = computed(() => type.value !== 'co_movement')
     <RouterLink to="/" class="text-sm text-muted-foreground hover:underline">← Report</RouterLink>
     <h1 class="mt-2 text-2xl font-semibold">{{ meta.number }} · {{ meta.title }}</h1>
     <p class="mt-1 max-w-3xl text-muted-foreground">{{ meta.question }}</p>
+    <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <MethodsLink :type="type" />
+      <CsvLink :href="csvUrl" />
+    </div>
 
     <div class="mt-6 flex flex-wrap items-center gap-2 text-sm">
       <template v-if="Object.keys(meta.labels).length">
@@ -89,7 +96,7 @@ const showGroup = computed(() => type.value !== 'co_movement')
       </select>
       <select v-if="showGroup" v-model="group" class="rounded-md border bg-background px-2 py-1">
         <option value="">All groups</option>
-        <option v-for="g in ['birds', 'mammals', 'reptiles', 'amphibians', 'plants', 'other']" :key="g" :value="g">{{ g }}</option>
+        <option v-for="g in SPECIES_GROUPS" :key="g" :value="g">{{ GROUP_LABELS[g] }}</option>
       </select>
       <input
         v-model="search"
@@ -101,7 +108,9 @@ const showGroup = computed(() => type.value !== 'co_movement')
 
     <AsyncState :loading="loading && !data" :error="error">
       <template v-if="data">
-        <p class="mt-4 text-sm text-muted-foreground">{{ fmt(data.total) }} findings</p>
+        <p class="mt-4 text-sm text-muted-foreground">
+          {{ fmt(data.total) }} findings<template v-if="data.total > 5000"> (the CSV holds the first 5,000)</template>
+        </p>
         <ul class="divide-y" :class="loading && 'opacity-60'">
           <InsightRow v-for="i in data.items" :key="i.insight_id" :insight="i" />
         </ul>

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Insight, LoggedQuery } from '@/apis/portal'
 import { portalApi } from '@/apis/portal'
 import { INSIGHT_META, caveatOf, isHeadline, keyFigures, labelOf, movedTaxaText, reasonText, taxonName } from '@/lib/insights'
 import LabelBadge from './LabelBadge.vue'
 import FigureTable from './FigureTable.vue'
+import FeedbackButton from './FeedbackButton.vue'
+import MethodsLink from './MethodsLink.vue'
 
 const props = defineProps<{ insight: Insight; showType?: boolean }>()
 const open = ref(false)
@@ -18,6 +20,19 @@ async function loadQueries() {
 
 const meta = props.insight.insight_type !== 'other' ? INSIGHT_META[props.insight.insight_type] : null
 const label = labelOf(props.insight)
+
+/** What a comment on this row is about: the insight, plus its taxon and bioregion. */
+const feedbackContext = computed(() => {
+  const i = props.insight
+  const what = i.taxon_concept_id ? taxonName(i) : (i.region ?? i.figures.category ?? 'this finding')
+  const where = i.taxon_concept_id && i.region ? ` in ${i.region}` : ''
+  return {
+    insight_id: i.insight_id,
+    taxon_concept_id: i.taxon_concept_id ?? undefined,
+    region: i.region ?? undefined,
+    subject: `${meta ? `${meta.title}: ` : ''}${what}${where}`,
+  }
+})
 </script>
 
 <template>
@@ -67,18 +82,27 @@ const label = labelOf(props.insight)
           {{ caveatOf(insight) }}
         </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span v-if="showType && meta" class="text-xs text-muted-foreground">#{{ meta.number }} {{ meta.title }}</span>
         <LabelBadge v-if="label || insight.insight_type !== 'notable_record'" :label="label" :text="label ? (meta?.labels[label] ?? label) : undefined" />
-        <button class="text-xs text-muted-foreground hover:text-foreground" @click="open = !open; loadQueries()">
+        <button
+          class="text-xs text-muted-foreground hover:text-foreground"
+          :aria-expanded="open"
+          @click="open = !open; loadQueries()"
+        >
           {{ open ? 'Less' : 'Details' }}
         </button>
+        <FeedbackButton :context="feedbackContext" />
+        <MethodsLink :type="insight.insight_type" compact />
       </div>
     </div>
 
     <div v-if="open" class="mt-3 space-y-3 rounded-md border bg-muted/40 p-3">
       <p class="text-sm">{{ insight.summary }}</p>
-      <p class="text-xs text-muted-foreground">Period {{ insight.period_start }} to {{ insight.period_end }}</p>
+      <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span>Period {{ insight.period_start }} to {{ insight.period_end }}</span>
+        <MethodsLink :type="insight.insight_type" />
+      </p>
       <div class="grid gap-4 md:grid-cols-2">
         <div>
           <h4 class="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Figures</h4>

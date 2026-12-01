@@ -8,6 +8,8 @@ import AsyncState from '@/components/AsyncState.vue'
 import InsightRow from '@/components/InsightRow.vue'
 import RegionMap from '@/components/RegionMap.vue'
 import TimeBars from '@/components/TimeBars.vue'
+import SiteSearch from '@/components/SiteSearch.vue'
+import MethodsLink from '@/components/MethodsLink.vue'
 
 /**
  * The monthly report: the five insights, each with its headline numbers and the few findings a
@@ -49,12 +51,33 @@ const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}
 </script>
 
 <template>
+  <section class="mb-10">
+    <p class="text-sm font-medium text-brand">Monthly report · researcher preview</p>
+    <h1 class="mt-1 text-3xl font-semibold tracking-tight">
+      Australia’s threatened species<template v-if="monthName"> — {{ monthName }}</template>
+    </h1>
+    <p class="mt-3 max-w-3xl text-lg text-muted-foreground">
+      This report reads the Atlas of Living Australia’s occurrence records for every nationally threatened taxon and picks
+      out what a researcher or practitioner might want to look at this month: species that have gone quiet, ranges and
+      reporting rates that have moved, bioregions where several species moved together, and records that don’t fit. Each
+      finding shows the figures behind it and how it was calculated, and you can comment on any of them. They are signals to
+      check against what you know, not assessments.
+    </p>
+    <div class="mt-5">
+      <SiteSearch size="large" placeholder="Find a species or bioregion, e.g. Regent Honeyeater or Brigalow Belt South" />
+    </div>
+    <p class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <RouterLink to="/species" class="underline">Browse all threatened species</RouterLink>
+      <RouterLink to="/regions" class="underline">Bioregions map</RouterLink>
+      <RouterLink to="/methods" class="underline">How the findings are calculated</RouterLink>
+    </p>
+  </section>
+
   <AsyncState :loading="loading" :error="error">
     <template v-if="data">
       <section class="mb-8">
-        <p class="text-sm font-medium text-brand">Monthly report</p>
-        <h1 class="mt-1 text-3xl font-semibold tracking-tight">Australia’s threatened species — {{ monthName }}</h1>
-        <p class="mt-2 max-w-3xl text-muted-foreground">
+        <h2 class="sr-only">The corpus</h2>
+        <p class="max-w-3xl text-muted-foreground">
           {{ fmt(data.summary.corpus.taxa) }} nationally listed taxa and {{ fmt(data.summary.corpus.analysable_records) }}
           occurrence records since 2015, from {{ fmt(data.summary.corpus.datasets) }} datasets aggregated by the Atlas of
           Living Australia. {{ fmt(data.summary.corpus.statistical_tier) }} taxa have enough records (100+) for the
@@ -92,6 +115,10 @@ const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}
             <strong>Fenced havens and reintroductions are excluded</strong> from range and trend figures; every finding
             carries a data-confidence block (record counts, datasets, sources that stopped).
           </li>
+          <li>
+            <strong>This flags things to look at; it is not a listing assessment.</strong>
+            <RouterLink to="/methods#caveats" class="underline">All the caveats</RouterLink>.
+          </li>
         </ul>
       </section>
 
@@ -102,6 +129,7 @@ const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}
             <div>
               <h2 class="text-xl font-semibold">1 · {{ INSIGHT_META.silent_species.title }}</h2>
               <p class="text-sm text-muted-foreground">{{ INSIGHT_META.silent_species.question }}</p>
+              <MethodsLink type="silent_species" class="mt-1" />
             </div>
             <RouterLink to="/insights/silent_species" class="text-sm underline">All findings</RouterLink>
           </header>
@@ -120,6 +148,7 @@ const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}
             <div>
               <h2 class="text-xl font-semibold">2 · {{ INSIGHT_META.range_change.title }}</h2>
               <p class="text-sm text-muted-foreground">{{ INSIGHT_META.range_change.question }}</p>
+              <MethodsLink type="range_change" class="mt-1" />
             </div>
             <RouterLink to="/insights/range_change" class="text-sm underline">All taxa</RouterLink>
           </header>
@@ -138,6 +167,7 @@ const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}
             <div>
               <h2 class="text-xl font-semibold">3 · {{ INSIGHT_META.reporting_rate.title }}</h2>
               <p class="text-sm text-muted-foreground">{{ INSIGHT_META.reporting_rate.question }}</p>
+              <MethodsLink type="reporting_rate" class="mt-1" />
             </div>
             <RouterLink to="/insights/reporting_rate" class="text-sm underline">All taxa</RouterLink>
           </header>
@@ -155,6 +185,7 @@ const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}
             <div>
               <h2 class="text-xl font-semibold">4 · {{ INSIGHT_META.co_movement.title }}</h2>
               <p class="text-sm text-muted-foreground">{{ INSIGHT_META.co_movement.question }}</p>
+              <MethodsLink type="co_movement" class="mt-1" />
             </div>
             <RouterLink to="/regions" class="text-sm underline">All bioregions</RouterLink>
           </header>
@@ -185,6 +216,7 @@ const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}
             <div>
               <h2 class="text-xl font-semibold">5 · {{ INSIGHT_META.notable_record.title }}</h2>
               <p class="text-sm text-muted-foreground">{{ INSIGHT_META.notable_record.question }}</p>
+              <MethodsLink type="notable_record" class="mt-1" />
             </div>
             <RouterLink to="/insights/notable_record" class="text-sm underline">All {{ count(data.summary, 'notable_record') }}</RouterLink>
           </header>

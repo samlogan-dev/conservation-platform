@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { portalApi, type Region } from '@/apis/portal'
+import { insightsCsvUrl, portalApi, type Region } from '@/apis/portal'
 import { useAsync } from '@/lib/useAsync'
 import AsyncState from '@/components/AsyncState.vue'
 import LabelBadge from '@/components/LabelBadge.vue'
 import { MIN_TAXA_FOR_BALANCE, regionBalance } from '@/lib/insights'
 import RegionMap from '@/components/RegionMap.vue'
+import MethodsLink from '@/components/MethodsLink.vue'
+import CsvLink from '@/components/CsvLink.vue'
 
 const { data, loading, error } = useAsync(() => portalApi.regions())
 const sortKey = ref<'region' | 'declines' | 'increases' | 'silences' | 'notable'>('declines')
@@ -47,6 +49,8 @@ function tip(name: string) {
   return `${name}: ${r[measure.value]} ${measure.value === 'silences' ? 'taxa gone quiet' : 'notable records'}`
 }
 
+const coMovementCsv = insightsCsvUrl({ type: 'co_movement', sort: 'p_decline' })
+
 const columns = [
   { key: 'region', label: 'Bioregion' },
   { key: 'declines', label: 'Declining' },
@@ -64,6 +68,11 @@ const columns = [
       threatened taxa whose reporting rate moved 30% or more (insight 3); a flag marks more movement than the national
       rate predicts (insight 4). About 15% of threatened records are offshore and fall in no bioregion.
     </p>
+    <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <MethodsLink type="reporting_rate" label="How reporting-rate trends are calculated" />
+      <MethodsLink type="co_movement" label="How co-movement is calculated" />
+      <CsvLink :href="coMovementCsv" label="Download co-movement (CSV)" />
+    </div>
     <AsyncState :loading="loading" :error="error">
       <section class="mt-6 max-w-3xl">
         <div class="mb-2 flex flex-wrap gap-1 text-sm">

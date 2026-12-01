@@ -13,7 +13,7 @@
     "analyse": "tsx src/analysis/cli.ts",
     "publish:build": "psql \"${DATABASE_URL:-postgres://platform:platform@localhost:54329/platform}\" -v ON_ERROR_STOP=1 -f db/publish/build.sql",
     "publish:push": "bash ../scripts/push-to-supabase.sh",
-    "deploy": "npm --prefix ../frontend run build && wrangler deploy"
+    "deploy": "VITE_API_BASE_URL=/api npm --prefix ../frontend run build && wrangler deploy"
   },
   "type": "module",
   "dependencies": {

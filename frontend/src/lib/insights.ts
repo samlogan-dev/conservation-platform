@@ -156,3 +156,21 @@ export const regionBalance = (regions: { region: string; co_movement: Record<str
       .filter((r) => (r.co_movement?.taxa_assessed ?? 0) >= MIN_TAXA_FOR_BALANCE)
       .map((r) => [r.region, (r.co_movement!.increases - r.co_movement!.declines) / r.co_movement!.taxa_assessed]),
   )
+
+/** The Methods page section that explains an insight type. */
+export const methodsHref = (type: InsightType) => (type === 'other' ? '/methods' : `/methods#${type}`)
+
+export const SPECIES_GROUPS = ['birds', 'mammals', 'reptiles', 'amphibians', 'plants', 'other'] as const
+export const GROUP_LABELS: Record<(typeof SPECIES_GROUPS)[number], string> = {
+  birds: 'Birds',
+  mammals: 'Mammals',
+  reptiles: 'Reptiles',
+  amphibians: 'Amphibians',
+  plants: 'Plants',
+  other: 'Other',
+}
+
+/** The corpus, as cited everywhere on the site. */
+export const CORPUS_DOI = '10.26197/ala.40eee344-07ce-48d2-9ec2-be39574ff4c7'
+export const CORPUS_DOI_URL = `https://doi.org/${CORPUS_DOI}`
+export const PLATFORM_CITATION = `Conservation Reporting Platform, researcher preview (December 2026). Data: Atlas of Living Australia occurrence download, DOI ${CORPUS_DOI}.`

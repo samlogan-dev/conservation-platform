@@ -1,4 +1,4 @@
-import apiClient from './apiClient'
+import apiClient, { API_BASE_URL } from './apiClient'
 
 /** Shapes returned by the backend's portal routes (backend/src/api/portal.ts). */
 
@@ -32,6 +32,8 @@ export interface Summary {
     window_baseline: { start: string; end: string }
     window_recent: { start: string; end: string }
     finished_at: string
+    /** The full calculated-run parameters (backend/src/analysis/params.ts), as written into the run. */
+    params?: CalculatedParams
   }
   counts: { insight_type: InsightType; national: boolean; label: string; n: number }[]
   corpus: {
@@ -42,6 +44,38 @@ export interface Summary {
     latest_record: string
     doi: string
   }
+}
+
+type Window = { start: string; end: string }
+
+/** Mirrors CALCULATED_PARAMS in backend/src/analysis/params.ts. */
+export interface CalculatedParams {
+  version: string
+  reportMonth: string
+  statisticalTierMinRecords: number
+  baseline: Window
+  insights?: string[]
+  silentSpecies: { lookbackMonths: number; evidenceGapMaxRecords: number; regionalMinBaselineRecords: number }
+  rangeChange: {
+    baselineWindow: Window
+    recentWindow: Window
+    aooFineCellM: number
+    wildOnly: boolean
+    aooCoarseCellM: number
+    flagChange: number
+    minRecordsPerWindow: number
+    minPreciseShareForFineAoo: number
+  }
+  reportingRate: {
+    wildOnly: boolean
+    declineRatio: number
+    increaseRatio: number
+    z: number
+    minDetectionsPerWindow: number
+    minRecordsPerWindow: number
+  }
+  coMovement: { minTaxa: number; alpha: number }
+  notableRecords: { outsideRangeKm: number; outOfSeasonMaxShare: number; seasonMinBaselineRecords: number }
 }
 
 export interface Region {
@@ -106,6 +140,78 @@ export interface InsightQuery {
   offset?: number
 }
 
+/** A threatened taxon as search and the species list return it. */
+export interface TaxonSummary {
+  taxon_concept_id: string
+  scientific_name: string | null
+  vernacular_name: string | null
+  national_status: string | null
+  kingdom: string | null
+  taxon_class: string | null
+  records_since_2015: number
+  /** Insights for this taxon in the current run. */
+  insights: number
+}
+
+export interface SpeciesItem extends TaxonSummary {
+  /** Insights with a kind or flag label (silent, contraction, decline, …). */
+  flags: number
+}
+
+export type SpeciesGroup = 'birds' | 'mammals' | 'reptiles' | 'amphibians' | 'plants' | 'other'
+
+export interface SpeciesQuery {
+  q?: string
+  group?: SpeciesGroup
+  status?: string
+  flagged?: boolean
+  sort?: 'name' | 'records' | 'insights'
+  limit?: number
+  offset?: number
+}
+
+export interface SearchResult {
+  taxa: TaxonSummary[]
+  regions: { region: string; insights: number }[]
+}
+
+export interface Dataset {
+  data_resource_uid: string
+  name: string
+  kind: string
+  records: number
+}
+
+export type FeedbackKind = 'wrong' | 'missing' | 'useful' | 'other'
+
+export interface FeedbackInput {
+  kind: FeedbackKind
+  comment: string
+  page: string
+  insight_id?: number
+  taxon_concept_id?: string
+  region?: string
+  name?: string
+  email?: string
+  affiliation?: string
+}
+
+/** Query string from the defined, non-empty values only. */
+function queryString(params: Record<string, string | number | boolean | undefined | null>): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v))
+  return q.toString()
+}
+
+/**
+ * A CSV download of the insights matching a filter (up to 5000 rows, citation in the header).
+ * Paging is dropped: the export is the whole filtered list.
+ */
+export function insightsCsvUrl(query: InsightQuery): string {
+  const { limit: _limit, offset: _offset, ...rest } = query
+  return `${API_BASE_URL}/insights?${queryString({ ...rest, format: 'csv' })}`
+}
+
 const get = async <T>(url: string, params?: object): Promise<T> => (await apiClient.get<T>(url, { params })).data
 
 export const portalApi = {
@@ -128,4 +234,13 @@ export const portalApi = {
       regions: { region: string; baseline: number; recent: number; since_2015: number }[]
     }>(`/taxon-series/${encodeURIComponent(id)}`, { run }),
   queries: (ids: number[]) => get<{ queries: LoggedQuery[] }>('/queries', { ids: ids.join(',') }),
+  search: (q: string, signal?: AbortSignal) =>
+    apiClient.get<SearchResult>('/search', { params: { q }, signal }).then((r) => r.data),
+  species: (query: SpeciesQuery) =>
+    get<{ total: number; items: SpeciesItem[]; statuses?: { status: string; taxa: number }[] }>('/species', {
+      ...query,
+      flagged: query.flagged ? 'true' : undefined,
+    }),
+  datasets: (limit?: number) => get<{ total: number; items: Dataset[] }>('/datasets', { limit }),
+  feedback: (body: FeedbackInput) => apiClient.post<{ ok: true; id: number }>('/feedback', body).then((r) => r.data),
 }
