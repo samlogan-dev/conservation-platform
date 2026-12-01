@@ -42,9 +42,12 @@ order:
 
 ## Current phase: researcher preview (from Dec 2026)
 
-The goal now is a hosted, invite-only preview that real researchers can use and comment on. The
-plan is `docs/researcher-preview-plan.md`. Until that preview ships, prefer work that serves it
-over new analysis.
+A hosted, invite-only preview that real researchers can use and comment on. The plan is
+`docs/researcher-preview-plan.md`. **Live since 1 Dec 2026** at
+https://conservation-preview.samlogan.workers.dev, behind Cloudflare Access. How it's hosted, how
+to publish data and deploy, and how to invite people and read feedback are in `docs/deploy.md`.
+While feedback comes in, prefer work that serves the preview's users over new analysis, and
+treat feedback in `feedback.entries` as the main input to what's built next.
 
 The data is a **frozen corpus**: ALA bulk download DOI `10.26197/ala.40eee344-07ce-48d2-9ec2-be39574ff4c7`,
 2,108,546 records of nationally threatened taxa, 2015 to end of September 2026. The report month
@@ -83,9 +86,14 @@ docker-compose.yml                   local Postgres 17 + PostGIS 3.5 on localhos
   → portal API → site.
 - **Snapshots are the source of truth.** The database can be rebuilt from them with no network
   traffic; see the README. They live on disk only: pages are git-ignored and the manifests carry
-  sha256 hashes. Back them up; they cannot be re-fetched once ALA moves on.
-- The local database volume was lost in the move out of the honours folder (checked 1 Dec 2026),
-  so the first job is rebuilding it from the snapshots.
+  sha256 hashes. They cannot be re-fetched once ALA moves on. A copy is in the R2 bucket
+  `conservation-snapshots` (prefix `2026-12-01/`); `scripts/rebuild-db.sh` rebuilds the local
+  database from them in about 15 minutes.
+- **Hosting:** `backend/src/worker.ts` (Cloudflare Worker, site and `/api` on one origin) →
+  Hyperdrive → Supabase. The hosted database holds only what `db/publish/build.sql` publishes:
+  the `portal` aggregates, `analysis`, `corpus.taxa` and `feedback`, never a record. Portal routes
+  must read corpus figures from `portal.*`, not `corpus.occurrences`, or they will break when
+  hosted. Route code gets its connection from `db/portalDb.ts`, never `db/pool.ts`.
 
 ## Honours-era components (keep, but not the product)
 
@@ -111,9 +119,10 @@ credit.
 - Secrets live in `backend/.env` / `frontend/.env.*` and are never committed. The Anthropic key is
   read only in `ingestion/config/anthropic.ts`.
 - Portal sort and filter keys are fixed SQL fragments, never interpolated input.
-- Corpus-wide counts are cached because they touch 2M rows, so don't add per-request scans of
-  `corpus.occurrences`.
+- Corpus-derived figures the site needs go into `db/publish/build.sql` as aggregates (bioregion
+  scale or coarser), then `npm run publish:build && npm run publish:push`.
 - Times and dates for people are Australia/Sydney. Record dates use the Australian Eastern local
   date (`event_day`).
-- Known cruft to clear: `backend/src/config.ts` (unused Supabase client) and the Supabase entries
-  in the `.env.example` files. The harvester's User-Agent still says "UTS Honours research".
+- Curated fixes to ALA names go in `corpus.taxon_name_overrides`, so a re-adapt can't undo them.
+- The harvester's contact is not committed: set `INGESTION_USER_AGENT` in `backend/.env` before
+  any harvest.

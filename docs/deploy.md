@@ -57,9 +57,19 @@ or the whole Worker against the local database with
 
 ## Access: who can get in
 
-Zero Trust → Access → Applications → the "Conservation preview" application → Policies →
-"Invited researchers" → add emails under Include → Emails. Invitees sign in with a one-time
-PIN sent to that address. There's no password, and they need no Cloudflare account.
+The Worker's Access tab protects all traffic, production and previews. It links to the Zero
+Trust application "conservation-preview - Cloudflare Workers", which has one policy:
+**"Invited researchers (conservation preview)"**, Allow, Include → Emails. On 1 Dec 2026 it
+lists only sam@samlogan.com.au.
+
+To invite someone: Zero Trust → Access controls → Policies → "Invited researchers
+(conservation preview)" → add their email under Include → Emails → Save. They sign in with a
+**one-time PIN** emailed to that address (added as an identity provider on 1 Dec 2026). There's
+no password, and they need no Cloudflare account. Anyone signed in to this Cloudflare account
+in their browser also gets through via the Cloudflare login method.
+
+To check who's blocked: `curl -sI https://conservation-preview.samlogan.workers.dev/` should
+return 302 to `little-surf-e77e.cloudflareaccess.com`.
 
 To open the site to everyone later, delete the Access application. Don't do that before the
 method has been reviewed.
@@ -76,6 +86,9 @@ from feedback.entries order by created_at desc;
 
 `access_email` is the Access identity of whoever was signed in, recorded even when they leave
 the form's email blank.
+
+The table is owned by `loader`. The SQL editor can read it, but deleting rows (e.g. test
+entries) needs the owner: `psql` as `loader` with `LOADER_PASSWORD`.
 
 ## Backups
 

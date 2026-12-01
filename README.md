@@ -6,7 +6,10 @@ threatened taxa and reports five things worth attention: silent species and evid
 change, reporting-rate trends, regional co-movement, and notable records. Every figure is
 traceable to the records, windows and thresholds behind it.
 
-**Status (1 Dec 2026):** preparing an invite-only researcher preview. See
+**Status (2 Dec 2026):** an invite-only researcher preview is live at
+https://conservation-preview.samlogan.workers.dev (Cloudflare Worker + Supabase, behind
+Cloudflare Access). Hosting, publishing, deploying and invitations are covered in
+[`docs/deploy.md`](docs/deploy.md); the plan and its status are in
 [`docs/researcher-preview-plan.md`](docs/researcher-preview-plan.md). Project context and working
 rules are in [`CLAUDE.md`](CLAUDE.md). The platform began as a UTS Honours research artefact. The
 honours evaluation (an AI arm compared against the calculated pipeline) is still in the repo and
@@ -21,7 +24,8 @@ insights only, never record coordinates or observer details.
 .
 ├── frontend/   Vue 3 · TypeScript · Vite · Tailwind v4 · shadcn-vue · D3 · Vue Router · Axios
 ├── backend/    Hono · Node · TypeScript · Postgres (pg) · Anthropic SDK (AI arm only)
-├── docs/       plans
+├── docs/       plan, deploy runbook, researcher invitation
+├── scripts/    rebuild-db.sh (local DB from snapshots), push-to-supabase.sh (publish)
 └── docker-compose.yml   local Postgres 17 + PostGIS 3.5 on localhost:54329
 ```
 

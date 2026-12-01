@@ -10,6 +10,28 @@ says so.
 
 Drafted 1 Dec 2026.
 
+## Status (overnight 1–2 Dec 2026)
+
+Phases 0–2 are done. The preview is live at https://conservation-preview.samlogan.workers.dev,
+invite-only, with only Sam on the allowlist. Phase 3 is Sam's: the invitation draft is in
+`docs/researcher-invite.md`. Operations are in `docs/deploy.md`. What changed from this plan:
+
+- **Hosted data is aggregates only.** Instead of shipping the 2M-record corpus to Supabase,
+  `db/publish/build.sql` precomputes everything the site reads from records. The hosted database
+  is about 16 MB and holds no record, coordinate or observer field. Supabase needs no PostGIS.
+- **The rebuilt run matches the honours run on every alert flag:** 376 silent, 35 contractions,
+  93 reporting-rate declines, 4 co-declines, 41 notable records, 882 silent-species insights in
+  total. Two positive-flag counts differ from the figures in `howItWorksData.ts` (range
+  expansions 234 against 228, reporting-rate increases 116 against 111). The old database is gone,
+  so this couldn't be traced. Check how those page figures were counted before quoting them.
+- **The Koala is under-counted.** ALA's listed Koala (`ALA_DR30474_560`) has only 8 records since
+  2015, so most Koala records probably sit under a different taxon concept. Its display name was
+  also malformed, now fixed via `corpus.taxon_name_overrides`. Expect researchers to raise this.
+  The fix is a method decision: mapping listing concepts to the species concepts their records
+  use.
+- AI-arm runs aren't in the rebuilt database. The evaluation page renders from the committed
+  `backend/data/evaluation/summary.json`.
+
 ---
 
 ## Phase 0: Get back to a working baseline (local)
