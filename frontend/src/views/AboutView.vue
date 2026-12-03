@@ -30,7 +30,7 @@ const lead = 'max-w-3xl text-[17px]'
     </section>
 
     <section :class="section">
-      <h2 :class="h2">What “preview” means</h2>
+      <h2 :class="h2">Before you rely on it</h2>
       <div>
         <p :class="lead">
           Open to anyone, no sign-in. The data is frozen at 30 September 2026, the findings haven’t yet been checked by the
@@ -39,7 +39,7 @@ const lead = 'max-w-3xl text-[17px]'
         <details class="disclosure mt-3">
           <summary>More on each</summary>
           <ul class="list-disc space-y-1.5 pb-2 pl-11 text-[15px] text-foreground/80">
-            <li><strong class="font-medium">Frozen data.</strong> A single Atlas download to 30 September 2026; the report is for September 2026. Nothing updates while the preview runs.</li>
+            <li><strong class="font-medium">Frozen data.</strong> A single Atlas download to 30 September 2026; the report is for September 2026. It isn’t refreshed monthly yet.</li>
             <li><strong class="font-medium">Provisional findings.</strong> Treat them as flags to check, not results.</li>
             <li><strong class="font-medium">The method can change.</strong> If a threshold or rule is shown to be wrong, it will be fixed with a new parameters version, and figures may move.</li>
           </ul>

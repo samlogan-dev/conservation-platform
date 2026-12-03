@@ -44,7 +44,6 @@ watch(() => route.fullPath, () => (menuOpen.value = false))
             <line x1="8" y1="2" x2="8" y2="20" />
           </svg>
           <span class="text-lg font-semibold">Field Ledger</span>
-          <span class="font-mono text-xs text-muted-foreground">preview</span>
         </RouterLink>
 
         <nav aria-label="Main" class="hidden gap-6 text-[15px] md:flex">

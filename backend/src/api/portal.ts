@@ -496,7 +496,7 @@ async function insightsCsv(c: Context, runId: string, q: Record<string, string>,
     .map(([k, v]) => `${k}=${v}`)
     .join("; ");
   const lines = [
-    "# Field Ledger (fieldledger.au), researcher preview",
+    "# Field Ledger (fieldledger.au)",
     `# Calculated run ${runId}, parameters ${runRows[0]?.v ?? "unknown"}${filters ? `; filters: ${filters}` : ""}`,
     `# Data: Atlas of Living Australia occurrence download, https://doi.org/${CORPUS_DOI} (records to 30 Sep 2026)`,
     "# Contributing datasets carry their own licences; check them before reuse. Figures are flags to investigate, not listing assessments.",

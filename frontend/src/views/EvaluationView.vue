@@ -253,7 +253,7 @@ const created = new Date(ev.created_at).toLocaleDateString('en-AU', { day: 'nume
         <div class="pb-6 pl-6">
           <p class="mb-3 text-sm text-muted-foreground">
             Scorer {{ ev.scorer_version }}, against calculated run <span class="font-mono">{{ ev.calculated_run_id.slice(0, 8) }}</span>.
-            The runs themselves are not in the preview database.
+            The runs themselves are not in the site’s database.
           </p>
           <div class="overflow-x-auto">
             <table class="w-full max-w-3xl border-collapse text-sm">

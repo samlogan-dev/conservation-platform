@@ -63,9 +63,9 @@ const KIND_TEXT: Record<string, string> = { wild: 'Wild', managed: 'Managed popu
           <span class="text-sm text-muted-foreground">Each species page has its own citation, with the report month and parameters version.</span>
         </div>
         <details class="disclosure mt-4">
-          <summary>Exports, versions and the preview</summary>
+          <summary>Exports and versions</summary>
           <p class="pb-2 pl-6 text-[15px] text-foreground/80">
-            CSV exports carry the same citation and the DOI in their header lines. This is a preview: figures can change as the
+            CSV exports carry the same citation and the DOI in their header lines. Figures can change as the
             method is corrected, so note the date you accessed them and the parameters version shown on
             <RouterLink to="/methods" class="link">Methods</RouterLink>.
           </p>

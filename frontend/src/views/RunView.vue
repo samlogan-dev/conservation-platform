@@ -25,8 +25,8 @@ const pct = (x: number | null | undefined) => (x === null || x === undefined ? '
 </script>
 
 <template>
-  <NotFound v-if="status === 404 || status === 400" title="This run isn’t available in the preview">
-    The researcher preview holds only the calculated runs behind the report. The AI-arm runs from the honours evaluation
+  <NotFound v-if="status === 404 || status === 400" title="This run isn’t available here">
+    Field Ledger holds only the calculated runs behind the report. The AI-arm runs from the honours evaluation
     aren’t in its database; their scored results are on the
     <RouterLink to="/evaluation" class="link">evaluation page</RouterLink>.
   </NotFound>

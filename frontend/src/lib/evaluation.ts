@@ -2,7 +2,7 @@ import raw from './evaluationSummary.json'
 
 /**
  * The honours evaluation (AI arm against the calculated arm), frozen from
- * backend/data/evaluation/summary.json. The AI runs are not in the preview database, so the
+ * backend/data/evaluation/summary.json. The AI runs are not in the hosted database, so the
  * evaluation renders from this file rather than from /runs.
  */
 export interface Mean { mean: number; ci95: [number, number]; min: number; max: number; n: number }

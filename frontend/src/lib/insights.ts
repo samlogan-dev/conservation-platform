@@ -174,7 +174,7 @@ export const GROUP_LABELS: Record<(typeof SPECIES_GROUPS)[number], string> = {
 export const CORPUS_DOI = '10.26197/ala.40eee344-07ce-48d2-9ec2-be39574ff4c7'
 export const CORPUS_DOI_URL = `https://doi.org/${CORPUS_DOI}`
 /** How the platform names itself in citations: the site, the species pages and the CSV header lines agree. */
-export const PLATFORM_NAME = 'Field Ledger (fieldledger.au), researcher preview'
+export const PLATFORM_NAME = 'Field Ledger (fieldledger.au)'
 export const PLATFORM_CITATION = `${PLATFORM_NAME} (December 2026). Data: Atlas of Living Australia occurrence download, DOI ${CORPUS_DOI}.`
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

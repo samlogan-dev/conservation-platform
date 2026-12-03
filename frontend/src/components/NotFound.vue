@@ -10,7 +10,7 @@ withDefaults(defineProps<{ what?: string; title?: string }>(), { what: 'page' })
     <p class="font-mono text-sm text-muted-foreground">Not found</p>
     <h1 class="mt-3 text-3xl font-semibold tracking-tight sm:text-[40px]">{{ title ?? `We couldn’t find that ${what}` }}</h1>
     <p class="mt-4 text-[17px] text-foreground/80">
-      <slot>The link may be out of date, or the page isn’t part of the researcher preview.</slot>
+      <slot>The link may be out of date, or the page may no longer exist.</slot>
     </p>
     <div class="mt-8 flex flex-wrap gap-2">
       <RouterLink to="/" class="btn">Monthly report</RouterLink>
