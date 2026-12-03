@@ -125,7 +125,7 @@ const citation = computed(() => {
   const run = d.summary?.run
   const what = t.vernacular_name ? `${t.vernacular_name} (${t.scientific_name})` : t.scientific_name
   const runText = run ? ` Report month ${run.report_month}, parameters ${run.params_version}.` : ''
-  return `${PLATFORM_NAME} (December 2026). ${what}.${runText} ${location.origin}/taxa/${id.value}. Data: Atlas of Living Australia occurrence download, doi:${CORPUS_DOI}.`
+  return `${PLATFORM_NAME} (December 2026). ${what}.${runText} ${location.origin}/taxa/${encodeURIComponent(id.value)}. Data: Atlas of Living Australia occurrence download, doi:${CORPUS_DOI}.`
 })
 const copied = ref(false)
 async function copyCitation() {
