@@ -16,18 +16,28 @@ set -a; . ./.env.supabase; set +a
 # pg_dump/pg_restore must be 17+: use the ones in the local database container.
 CONTAINER="${DB_CONTAINER:-conservation-platform-db-1}"
 export PGPASSWORD="$LOADER_PASSWORD"
-REMOTE="host=db.$SUPABASE_REF.supabase.co port=5432 dbname=postgres user=loader sslmode=require"
-# The container may lack IPv6, so the restore goes through Supabase's IPv4 session pooler.
+# The direct host (db.$SUPABASE_REF.supabase.co) is IPv6-only, and neither the container nor every
+# network has IPv6, so every step goes through Supabase's IPv4 session pooler.
 REMOTE_POOLER="host=aws-1-ap-southeast-2.pooler.supabase.com port=5432 dbname=postgres user=loader.$SUPABASE_REF sslmode=require"
+REMOTE="$REMOTE_POOLER"
 DUMP="$(mktemp -d)/publish.sql"
 
 # Two dumps, because pg_dump ignores --schema once --table is given. Plain SQL, so both
 # apply in one psql transaction.
 echo "== dump (analysis, portal, corpus.taxa)"
 docker exec "$CONTAINER" pg_dump -U platform -d platform --format=plain --clean --if-exists --no-owner --no-privileges \
-  --schema=analysis --schema=portal > "$DUMP"
+  --schema=analysis --schema=portal --exclude-table-data=analysis.insights > "$DUMP"
 docker exec "$CONTAINER" pg_dump -U platform -d platform --format=plain --clean --if-exists --no-owner --no-privileges \
   --table=corpus.taxa >> "$DUMP"
+# Insights go separately, so notable records of taxa ALA protects (figures.protected) never leave
+# this machine: portal.withheld_notable_records carries only how many there were.
+PUBLISHED_INSIGHTS="select * from analysis.insights
+  where not (insight_type = 'notable_record' and coalesce((figures->>'protected')::boolean, false))"
+{
+  echo "COPY analysis.insights FROM stdin;"
+  docker exec "$CONTAINER" psql -U platform -d platform -v ON_ERROR_STOP=1 -c "copy ($PUBLISHED_INSIGHTS) to stdout"
+  echo '\.'
+} >> "$DUMP"
 grep -c "^COPY " "$DUMP" | sed 's/^/   tables with data: /'
 
 echo "== prepare remote"
@@ -58,4 +68,6 @@ SQL
 
 echo "== check"
 psql "$REMOTE" -At -c "select 'insights', count(*) from analysis.insights union all select 'taxa', count(*) from corpus.taxa union all select 'feedback', count(*) from feedback.entries"
+PROTECTED=$(psql "$REMOTE" -At -c "select count(*) from analysis.insights where coalesce((figures->>'protected')::boolean, false)")
+if [ "$PROTECTED" != "0" ]; then echo "!! $PROTECTED protected insights reached the hosted database" >&2; exit 1; fi
 rm -f "$DUMP"

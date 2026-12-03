@@ -103,7 +103,6 @@ function declareExclusions(m: Mapper): void {
     "substantive on 2.5% and 0.03% respectively (koala/NSW) — too sparse to build on yet",
     "habitat", "identificationRemarks",
   );
-  m.exclude("absent from every koala/NSW record", "dataGeneralizations", "informationWithheld", "sensitive");
   m.exclude("ALA's own duplicate of basisOfRecord", "raw_basisOfRecord");
   m.exclude("duplicate of countryConservation", "austConservation");
   m.exclude("free-text locality already kept as `locality`", "raw_locality");
@@ -175,6 +174,11 @@ export function adaptAlaRecord(
     stateProvince: m.map("stateProvince", ["stateProvince"], asString),
     ibraRegion: m.map("ibraRegion", ["cl1048"], asString),
     locality: m.map("locality", ["locality"], asString),
+    // Absent from every koala/NSW pilot record, so excluded until the national corpus showed them
+    // on 24% of records (2 Dec 2026).
+    sensitive: m.map("sensitive", ["sensitive"], asString),
+    dataGeneralizations: m.map("dataGeneralizations", ["dataGeneralizations"], asString),
+    informationWithheld: m.map("informationWithheld", ["informationWithheld"], asString),
 
     basisOfRecord: m.map("basisOfRecord", ["basisOfRecord"], asString),
     individualCount: m.map("individualCount", ["individualCount"], asInteger),

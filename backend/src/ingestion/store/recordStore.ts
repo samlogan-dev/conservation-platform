@@ -43,6 +43,7 @@ const OCCURRENCE_COLUMNS = [
   ["data_resource_uid", "text"],
   ["license", "text"],
   ["taxon_concept_id", "text"],
+  ["source_taxon_concept_id", "text"],
   ["scientific_name", "text"],
   ["vernacular_name", "text"],
   ["national_status", "text"],
@@ -54,6 +55,9 @@ const OCCURRENCE_COLUMNS = [
   ["state_province", "text"],
   ["ibra_region", "text"],
   ["locality", "text"],
+  ["sensitive", "text"],
+  ["data_generalizations", "text"],
+  ["information_withheld", "text"],
   ["basis_of_record", "text"],
   ["individual_count", "integer"],
   ["recorded_by_pseudonym", "text"],
@@ -76,7 +80,9 @@ function occurrenceRow({ record: r, issueCount }: StoredRecord): Record<string, 
     fetched_at: p.fetchedAt,
     data_resource_uid: p.dataResourceUid,
     license: p.license,
+    // The analysis concept starts as ALA's; corpus.apply_concept_map() re-points mapped records.
     taxon_concept_id: r.taxonConceptId,
+    source_taxon_concept_id: r.taxonConceptId,
     scientific_name: r.scientificName,
     vernacular_name: r.vernacularName,
     national_status: r.nationalStatus,
@@ -88,6 +94,9 @@ function occurrenceRow({ record: r, issueCount }: StoredRecord): Record<string, 
     state_province: r.stateProvince,
     ibra_region: r.ibraRegion,
     locality: r.locality,
+    sensitive: r.sensitive,
+    data_generalizations: r.dataGeneralizations,
+    information_withheld: r.informationWithheld,
     basis_of_record: r.basisOfRecord,
     individual_count: r.individualCount,
     recorded_by_pseudonym: r.recordedByPseudonym,
@@ -222,8 +231,13 @@ export class PostgresRecordStore implements RecordStore {
           harvestId,
           JSON.stringify(analysis),
         ]);
+        // Listing concepts first (db/migrations/023): managed rules and sensitivity key on the
+        // concept the analysis uses.
+        await client.query("select corpus.apply_concept_map()");
         // New records need the managed-population rules applied (db/migrations/012).
         await client.query("select corpus.apply_managed_rules()");
+        // Which taxa ALA protects in which states (db/migrations/022).
+        await client.query("refresh materialized view corpus.sensitive_taxon_states");
         await finish("commit");
       },
       abort: () => finish("rollback"),

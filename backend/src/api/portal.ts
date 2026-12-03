@@ -9,7 +9,10 @@ import { db } from "../db/portalDb.ts";
  *   GET /api/summary[?run=]            the report's run, corpus facts, and insight counts
  *   GET /api/insights?...              one run's insights, filtered, sorted, paged
  *   GET /api/regions[?run=]            IBRA regions: co-movement figures and insight counts
- *   GET /api/taxa/:id[?run=]           a taxon: its insights in the run, and AI insights naming it
+ *   GET /api/regions/:region/effort    recording effort in a bioregion by taxon group and year
+ *   GET /api/taxa/:id[?run=]           a taxon: its insights in the run, AI insights naming it, its
+ *                                      dataset provenance, the states ALA protects it in, how many
+ *                                      notable records were withheld, and any listing-concept members
  *   GET /api/runs                      every analysis run, AI runs with their latest score
  *   GET /api/runs/:id                  one run, with its comparison (AI runs)
  *   GET /api/queries?ids=1,2           the SQL behind an AI insight, as logged
@@ -128,6 +131,16 @@ portal.get("/insights", async (c) => {
   return c.json({ run: runId, total: total.rows[0]!.n, items: items.rows });
 });
 
+/** Recording effort in a bioregion by taxon group and year (portal.region_group_effort). */
+portal.get("/regions/:region/effort", async (c) => {
+  const { rows } = await db().query(
+    `select taxon_group, year, records::int, cells from portal.region_group_effort
+     where region = $1 order by taxon_group, year`,
+    [c.req.param("region")],
+  );
+  return c.json({ region: c.req.param("region"), effort: rows });
+});
+
 portal.get("/regions", async (c) => {
   const runId = await resolveRun(c.req.query("run"));
   const { rows } = await db().query(
@@ -220,7 +233,34 @@ portal.get("/taxa/:id{.+}", async (c) => {
     ),
   ]);
   if (!taxon.rows[0]) return c.json({ error: "unknown taxon" }, 404);
-  return c.json({ run: runId, taxon: taxon.rows[0], insights: insights.rows, ai_insights: ai.rows });
+  // Is it real, and is it protected? (Phase A, db/publish/build.sql)
+  const [provenance, datasetYears, sensitivity, withheld, members] = await Promise.all([
+    db().query(`select * from portal.taxon_provenance where taxon_concept_id = $1`, [id]),
+    db().query(
+      `select y.year, y.data_resource_uid, d.name, d.kind, y.records, y.wild
+       from portal.taxon_dataset_years y left join portal.datasets d using (data_resource_uid)
+       where y.taxon_concept_id = $1 order by y.year, y.records desc`,
+      [id],
+    ),
+    db().query(`select states, flagged_records from portal.taxon_sensitivity where taxon_concept_id = $1`, [id]),
+    db().query(`select findings, records from portal.withheld_notable_records where run_id = $1 and taxon_concept_id = $2`, [runId, id]),
+    db().query(
+      `select member_scientific_name, state_province, note, records from portal.taxon_concept_members
+       where taxon_concept_id = $1 order by state_province`,
+      [id],
+    ),
+  ]);
+  return c.json({
+    run: runId,
+    taxon: taxon.rows[0],
+    insights: insights.rows,
+    ai_insights: ai.rows,
+    provenance: provenance.rows[0] ?? null,
+    dataset_years: datasetYears.rows,
+    sensitivity: sensitivity.rows[0] ?? null,
+    withheld_notable_records: withheld.rows[0] ?? null,
+    concept_members: members.rows,
+  });
 });
 
 portal.get("/runs", async (c) => {
@@ -456,7 +496,7 @@ async function insightsCsv(c: Context, runId: string, q: Record<string, string>,
     .map(([k, v]) => `${k}=${v}`)
     .join("; ");
   const lines = [
-    "# Conservation Reporting Platform, researcher preview",
+    "# Field Ledger (fieldledger.au), researcher preview",
     `# Calculated run ${runId}, parameters ${runRows[0]?.v ?? "unknown"}${filters ? `; filters: ${filters}` : ""}`,
     `# Data: Atlas of Living Australia occurrence download, https://doi.org/${CORPUS_DOI} (records to 30 Sep 2026)`,
     "# Contributing datasets carry their own licences; check them before reuse. Figures are flags to investigate, not listing assessments.",

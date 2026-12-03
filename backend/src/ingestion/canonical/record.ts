@@ -142,6 +142,16 @@ export interface CanonicalRecord {
   /** IBRA 7 bioregion — the analysis's region unit. Null offshore: IBRA covers land only. */
   ibraRegion: string | null;
   locality: string | null;
+  /**
+   * ALA's Sensitive Data Service flag: `generalised` (ALA blurred the location) or
+   * `alreadyGeneralised` (the provider did). Null when the record isn't sensitive. Sensitivity is
+   * listed per state, so a flagged record also marks its taxon as protected in that state.
+   */
+  sensitive: string | null;
+  /** What was generalised and by whom, e.g. "Generalised to 10km by WA DEC". */
+  dataGeneralizations: string | null;
+  /** What was withheld and by whom. */
+  informationWithheld: string | null;
 
   // --- What was seen ---
   /** Separates a live observation from a museum specimen. */

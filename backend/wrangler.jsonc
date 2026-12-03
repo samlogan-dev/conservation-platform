@@ -1,6 +1,7 @@
 // The hosted researcher preview: one Worker serving the built site (frontend/dist) as static
 // assets and the portal API at /api/*, reading Supabase Postgres (Sydney) through Hyperdrive.
-// Access is gated by a Cloudflare Access application on the workers.dev hostname.
+// Production is https://fieldledger.au (custom domain; www and workers.dev redirect there in
+// src/worker.ts). Public, no sign-in (Cloudflare Access was removed on 3 Dec 2026).
 // Deploy: see docs/deploy.md.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
@@ -10,11 +11,17 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    { "pattern": "fieldledger.au", "custom_domain": true },
+    { "pattern": "www.fieldledger.au", "custom_domain": true }
+  ],
   "assets": {
     "directory": "../frontend/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // The Worker runs first for everything so it can redirect www and workers.dev to the
+    // canonical host; it hands non-API paths straight to ASSETS.
+    "run_worker_first": true
   },
   "hyperdrive": [
     {

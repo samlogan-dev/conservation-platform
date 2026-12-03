@@ -5,7 +5,8 @@ import { withDb } from "./db/portalDb.ts";
 
 /**
  * Cloudflare Worker entry for the hosted preview. The Worker serves the built site as static
- * assets (wrangler.jsonc) and runs first only for `/api/*`, so the site and its API share an
+ * assets (wrangler.jsonc) and runs first for every request (to redirect www and workers.dev to
+ * fieldledger.au), passing non-API paths to ASSETS, so the site and its API share an
  * origin and need no CORS. Each API request gets its own Postgres connection through
  * Hyperdrive, which pools and caches in front of the Supabase database.
  *
@@ -17,13 +18,24 @@ interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
 }
 
+/** The production hostname. Requests to www or the workers.dev hostname are sent here. */
+const CANONICAL_HOST = "fieldledger.au";
+const REDIRECT_HOSTS = (host: string) => host === `www.${CANONICAL_HOST}` || host.endsWith(".workers.dev");
+
 const app = new Hono<{ Bindings: Env }>({ strict: false });
 app.route("/api", portal);
 app.notFound((c) => c.json({ error: "not found" }, 404));
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    if (!new URL(request.url).pathname.startsWith("/api")) return env.ASSETS.fetch(request);
+    const url = new URL(request.url);
+    if (REDIRECT_HOSTS(url.hostname)) {
+      url.protocol = "https:";
+      url.hostname = CANONICAL_HOST;
+      url.port = "";
+      return Response.redirect(url.toString(), 301);
+    }
+    if (!url.pathname.startsWith("/api")) return env.ASSETS.fetch(request);
     const client = new pg.Client({ connectionString: env.HYPERDRIVE.connectionString });
     await client.connect();
     try {

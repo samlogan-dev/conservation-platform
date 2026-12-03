@@ -5,7 +5,12 @@
  * These are the defaults recorded in CLAUDE.md (3 Oct 2026). Change a value → bump the version.
  */
 export const CALCULATED_PARAMS = {
-  version: "2026-10-04.3",
+  version: "2026-12-02.4",
+  // .4 (2 Dec 2026): notable records measure distance only from locations known to within
+  // notableRecords.maxUncertaintyM (ALA's generalised sensitive-species records are excluded), and
+  // findings for taxa ALA protects in that state are marked protected and never published. Records
+  // of listed populations filed under their species are counted to the listing
+  // (corpus.taxon_concept_map).
   // .3 (4 Oct 2026): insight #4, regional co-movement, added.
   // .2 (4 Oct 2026): insight #3, reporting-rate trend, added.
   // .1 (4 Oct 2026): every date window on the record's Australian Eastern local date (event_day),
@@ -79,6 +84,11 @@ export const CALCULATED_PARAMS = {
   notableRecords: {
     /** Further than this from every earlier record of the taxon. */
     outsideRangeKm: 100,
+    /**
+     * Records located to worse than this neither count as outside the range nor help define it.
+     * Sensitive-species records ALA generalised are excluded whatever their stated uncertainty.
+     */
+    maxUncertaintyM: 10_000,
     /** A calendar month holding less than this share of the taxon's baseline records. */
     outOfSeasonMaxShare: 0.01,
     /** Seasonality is only judged with at least this many baseline records. */

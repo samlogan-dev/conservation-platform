@@ -1,7 +1,6 @@
 # Researcher preview: invitation kit
 
-Before sending: add each invitee's email to the Access policy "Invited researchers
-(conservation preview)" (see `docs/deploy.md` → Access). Otherwise their PIN login is refused.
+The site is open to everyone (no sign-in) since 3 Dec 2026, so invitees need nothing set up.
 
 ## Draft email
 
@@ -23,10 +22,9 @@ month:
 Every flag shows the figures and the method behind it. It started as my UTS Honours project, and
 I'm now trying to make it genuinely useful to people like you, which is why I'm asking.
 
-It's an invite-only preview: https://conservation-preview.samlogan.workers.dev
+It's an early preview, open to anyone with no sign-in: https://fieldledger.au
 
-Sign in with this email address; you'll be sent a one-time code. The data is frozen at 30
-September 2026.
+The data is frozen at 30 September 2026.
 
 I'd value 20 minutes of your time on four questions:
 
@@ -48,8 +46,9 @@ Sam
 
 ## Notes for Sam
 
-- **Track replies** in the `feedback.entries` table (query in `docs/deploy.md`); `access_email`
-  shows who wrote each one. Triage weekly: data issue / method issue / missing feature / UX.
+- **Track replies** in the `feedback.entries` table (query in `docs/deploy.md`). You'll only
+  know who wrote an entry if they typed an email into the form, so ask invitees to. Triage weekly:
+  data issue / method issue / missing feature / UX.
 - **Expect the Koala question.** Its listed concept has only 8 records since 2015 (see the plan's
   status notes). Have an answer ready, or fix it before sending.
 - **Decide before sending** whether you'll quote anyone's feedback publicly. If yes, say so in

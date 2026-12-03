@@ -12,8 +12,9 @@ Drafted 1 Dec 2026.
 
 ## Status (overnight 1–2 Dec 2026)
 
-Phases 0–2 are done. The preview is live at https://conservation-preview.samlogan.workers.dev,
-invite-only, with only Sam on the allowlist. Phase 3 is Sam's: the invitation draft is in
+Phases 0–2 are done. The preview is live at https://fieldledger.au (from 3 Dec 2026; first on workers.dev).
+It started invite-only behind Cloudflare Access; on 3 Dec 2026 Sam opened it to everyone, with no
+sign-in, ahead of the review the plan below assumed. Phase 3 is Sam's: the invitation draft is in
 `docs/researcher-invite.md`. Operations are in `docs/deploy.md`. What changed from this plan:
 
 - **Hosted data is aggregates only.** Instead of shipping the 2M-record corpus to Supabase,
@@ -22,8 +23,11 @@ invite-only, with only Sam on the allowlist. Phase 3 is Sam's: the invitation dr
 - **The rebuilt run matches the honours run on every alert flag:** 376 silent, 35 contractions,
   93 reporting-rate declines, 4 co-declines, 41 notable records, 882 silent-species insights in
   total. Two positive-flag counts differ from the figures in `howItWorksData.ts` (range
-  expansions 234 against 228, reporting-rate increases 116 against 111). The old database is gone,
-  so this couldn't be traced. Check how those page figures were counted before quoting them.
+  expansions 234 against 228, reporting-rate increases 116 against 111). **Traced 2 Dec 2026:** the
+  rebuild had no managed-population rules (migrations 009/011/013 seeded them by joining an empty
+  `corpus.taxa`), so haven and reintroduced populations read as wild. Migration 024 fixes it, and
+  the rebuilt run gives 228 and 111, matching the page. The hosted preview still shows the
+  rule-less run until the next publish.
 - **The Koala is under-counted.** ALA's listed Koala (`ALA_DR30474_560`) has only 8 records since
   2015, so most Koala records probably sit under a different taxon concept. Its display name was
   also malformed, now fixed via `corpus.taxon_name_overrides`. Expect researchers to raise this.
@@ -148,12 +152,8 @@ gate.
 
 ## Later, depending on feedback
 
-- Monthly refresh: a scheduled ALA download, adapt, calculated run, then publish.
-- Saved species and regions, with email digests.
-- More sources (state atlases, iNaturalist) through the existing source contract.
-- The AI arm as a controlled "ask a question of the corpus" feature, with cited SQL. The honours
-  evaluation is the evidence for how far to trust it.
-- Open access instead of invite-only, once the method has survived researcher review.
+Superseded by `platform-plan.md` (2 Dec 2026), which covers the monthly refresh, watchlists and
+digests, more sources, the AI arm as "ask the corpus", and open access.
 
 ## Open questions for Sam
 

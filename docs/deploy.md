@@ -1,17 +1,33 @@
 # Deploying the researcher preview
 
 ```
-researcher ─▶ Cloudflare Access (email one-time PIN, allowlist; Zero Trust team little-surf-e77e)
-               └─▶ Worker "conservation-preview" (Cloudflare account sam@samlogan.com.au)
-                     ├─ static assets: frontend/dist
-                     └─ /api/*: backend/src/worker.ts → the Hono portal routes
-                           └─▶ Hyperdrive "conservation-preview" (52e3a16643f14f289e0a3638a0e91116)
-                                 └─▶ Supabase "conservation-preview" (bbskgflsiunfmkyncvbt, Sydney)
-                                       schemas: analysis, portal, corpus.taxa, feedback
+anyone ─▶ https://fieldledger.au (public, no sign-in)
+           └─▶ Worker "conservation-preview" (Cloudflare account sam@samlogan.com.au)
+                 ├─ static assets: frontend/dist
+                 └─ /api/*: backend/src/worker.ts → the Hono portal routes
+                       └─▶ Hyperdrive "conservation-preview" (52e3a16643f14f289e0a3638a0e91116)
+                             └─▶ Supabase "conservation-preview" (bbskgflsiunfmkyncvbt, Sydney)
+                                   schemas: analysis, portal, corpus.taxa, feedback
 ```
 
 The hosted database holds aggregates and insights only, never `corpus.occurrences`. Precise
-coordinates and observer fields stay on the machine that holds the snapshots.
+coordinates and observer fields stay on the machine that holds the snapshots. Notable records of
+taxa that ALA protects in a state (`figures.protected`) aren't pushed either. Only their count per
+taxon goes up (`portal.withheld_notable_records`), and the push fails if any reach the hosted
+database.
+
+## Domain
+
+**fieldledger.au** is the production domain (bought 3 Dec 2026). It's registered at Porkbun
+(account samlogan1) with its nameservers pointed at Cloudflare (amir / tiffany.ns.cloudflare.com);
+the zone is in the same Cloudflare account as the Worker. `backend/wrangler.jsonc` attaches
+`fieldledger.au` and `www.fieldledger.au` to the Worker as custom domains, so `wrangler deploy`
+manages their DNS records and certificates; don't add A/CNAME records for them by hand.
+
+`backend/src/worker.ts` 301-redirects `www.fieldledger.au` and
+`conservation-preview.samlogan.workers.dev` to `https://fieldledger.au` (path and query kept),
+so old invitation links still work. For that the Worker runs before static assets on every
+request (`run_worker_first: true`).
 
 ## Credentials (none committed)
 
@@ -55,24 +71,33 @@ or the whole Worker against the local database with
 `backend/node_modules/.bin/wrangler dev --config backend/wrangler.jsonc --port 8787`
 (after `npm --prefix frontend run build`).
 
-## Access: who can get in
+## Access: public
 
-The Worker's Access tab protects all traffic, production and previews. It links to the Zero
-Trust application "conservation-preview - Cloudflare Workers", which has one policy:
-**"Invited researchers (conservation preview)"**, Allow, Include → Emails. On 1 Dec 2026 it
-lists only sam@samlogan.com.au.
+The site has been open to everyone since 3 Dec 2026, with no sign-in. Until then it sat behind
+Cloudflare Access (Zero Trust team `little-surf-e77e`, email one-time PIN). Both Access apps were
+removed: the self-hosted "fieldledger.au" app was deleted, and Worker Access was removed on the
+Worker's Access tab. The policy **"Invited researchers (conservation preview)"** is kept under
+Zero Trust → Access controls → Policies, so gating can come back in a few minutes: create a
+self-hosted app for `fieldledger.au` and `*.fieldledger.au` with that policy (the zone must be
+active first).
 
-To invite someone: Zero Trust → Access controls → Policies → "Invited researchers
-(conservation preview)" → add their email under Include → Emails → Save. They sign in with a
-**one-time PIN** emailed to that address (added as an identity provider on 1 Dec 2026). There's
-no password, and they need no Cloudflare account. Anyone signed in to this Cloudflare account
-in their browser also gets through via the Cloudflare login method.
+Being public is safe only because of how the hosted database is built (aggregates at bioregion
+scale or coarser, no records, coordinates or observer fields; protected taxa's notable records
+withheld). Keep it that way: anything added to `db/publish/build.sql` or the portal routes is
+published to the world.
 
-To check who's blocked: `curl -sI https://conservation-preview.samlogan.workers.dev/` should
-return 302 to `little-surf-e77e.cloudflareaccess.com`.
+Other protections that matter now:
 
-To open the site to everyone later, delete the Access application. Don't do that before the
-method has been reviewed.
+- **AI training crawlers are blocked** on the fieldledger.au zone (Security → Settings → AI
+  Crawler and Agent access policies → Training: Block), because ALA records come under mixed
+  licences, some non-commercial. Search engines and user agents are allowed.
+- **Feedback** is rate-limited per client (a salted hash of the IP) and overall per hour, in
+  `portal.ts`.
+- **API load:** each query has a 15 s statement timeout. Responses aren't cached yet
+  (`Cache-Control: private, no-store`). Add caching if traffic grows.
+
+To check it's public: `curl -sI https://fieldledger.au/` should return 200, and
+`https://www.fieldledger.au/` a 301 to the apex.
 
 ## Reading feedback
 
@@ -84,8 +109,8 @@ select created_at at time zone 'Australia/Sydney' as at, kind, page, insight_id,
 from feedback.entries order by created_at desc;
 ```
 
-`access_email` is the Access identity of whoever was signed in, recorded even when they leave
-the form's email blank.
+`access_email` was the Access identity of whoever was signed in. It's filled only for entries
+from before 3 Dec 2026, when the site was opened. Now the only contact is what people type in.
 
 The table is owned by `loader`. The SQL editor can read it, but deleting rows (e.g. test
 entries) needs the owner: `psql` as `loader` with `LOADER_PASSWORD`.

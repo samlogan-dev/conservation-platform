@@ -6,9 +6,8 @@ threatened taxa and reports five things worth attention: silent species and evid
 change, reporting-rate trends, regional co-movement, and notable records. Every figure is
 traceable to the records, windows and thresholds behind it.
 
-**Status (2 Dec 2026):** an invite-only researcher preview is live at
-https://conservation-preview.samlogan.workers.dev (Cloudflare Worker + Supabase, behind
-Cloudflare Access). Hosting, publishing, deploying and invitations are covered in
+**Status (3 Dec 2026):** a researcher preview is live and open to everyone at
+https://fieldledger.au (Cloudflare Worker + Supabase, no sign-in). Hosting, publishing, deploying and invitations are covered in
 [`docs/deploy.md`](docs/deploy.md); the plan and its status are in
 [`docs/researcher-preview-plan.md`](docs/researcher-preview-plan.md). Project context and working
 rules are in [`CLAUDE.md`](CLAUDE.md). The platform began as a UTS Honours research artefact. The
@@ -55,6 +54,7 @@ cd backend
 npm install && cp .env.example .env
 npm run db:migrate
 npm run ingest -- adapt threatened-2015-2026-09          # the corpus: 2.1M records
+npm run ingest -- adapt listing-members-koala-2015-2026-09   # if harvested: Koala records filed under the species
 npm run ingest -- effort-load                            # all-taxa effort per 0.1° cell per month
 for g in Aves Mammalia Reptilia Amphibia Plantae; do npm run ingest -- effort-load --group=$g; done
 npm run ingest -- regions-load                           # IBRA 7 outlines for the maps

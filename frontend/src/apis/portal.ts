@@ -141,6 +141,29 @@ export interface InsightQuery {
 }
 
 /** A threatened taxon as search and the species list return it. */
+/** GET /taxa/:id — a taxon, its findings, and whether to believe them (provenance, protection). */
+export interface TaxonDetail {
+  run: string
+  taxon: Record<string, any>
+  insights: Insight[]
+  ai_insights: Record<string, any>[]
+  provenance: {
+    baseline_wild_records: number
+    recent_wild_records: number
+    /** Share of baseline-window wild records from datasets with none in the recent window. */
+    baseline_share_from_sources_no_longer_recording: number | null
+    datasets_since_2015: number | null
+    top_dataset_share: number | null
+  } | null
+  dataset_years: { year: number; data_resource_uid: string; name: string | null; kind: string | null; records: number; wild: number }[]
+  /** States whose sensitive-species list ALA applies to this taxon. */
+  sensitivity: { states: string[]; flagged_records: number } | null
+  /** Notable records of this taxon computed in the run but not published, because it is protected. */
+  withheld_notable_records: { findings: number; records: number } | null
+  /** Records filed under another name that this listing takes in. */
+  concept_members: { member_scientific_name: string; state_province: string; note: string; records: number }[]
+}
+
 export interface TaxonSummary {
   taxon_concept_id: string
   scientific_name: string | null
@@ -218,11 +241,7 @@ export const portalApi = {
   summary: (run?: string) => get<Summary>('/summary', { run }),
   insights: (query: InsightQuery) => get<{ run: string; total: number; items: Insight[] }>('/insights', query),
   regions: (run?: string) => get<{ run: string; regions: Region[] }>('/regions', { run }),
-  taxon: (id: string, run?: string) =>
-    get<{ run: string; taxon: Record<string, any>; insights: Insight[]; ai_insights: Record<string, any>[] }>(
-      `/taxa/${encodeURIComponent(id)}`,
-      { run },
-    ),
+  taxon: (id: string, run?: string) => get<TaxonDetail>(`/taxa/${encodeURIComponent(id)}`, { run }),
   runs: () => get<{ runs: Run[] }>('/runs'),
   run: (id: string) => get<{ run: Run & { params: any; corpus: any }; comparison: Record<string, any> | null }>(`/runs/${id}`),
   baseline: (run?: string) => get<{ run: string; baseline: ManualBaseline | null }>('/baseline', { run }),

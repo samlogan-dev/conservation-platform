@@ -79,6 +79,25 @@ export const HARVESTS: Record<string, HarvestDefinition> = {
     endDate: "2026-09-30",
     mintDoi: true,
   },
+
+  /**
+   * Records of the Koala's listed populations that ALA files under the species, which carries no
+   * national status and so never reached the corpus download (db/migrations/023). Adapted into the
+   * same corpus; corpus.taxon_concept_map counts them to the listing ALA_DR30474_560. Same window
+   * as the corpus. No DOI: cite it beside the corpus DOI by its ALA download id.
+   */
+  "listing-members-koala-2015-2026-09": {
+    key: "listing-members-koala-2015-2026-09",
+    description: "Listing members — Phascolarctos cinereus in Qld, NSW and the ACT, Jan 2015 – Sep 2026, via ALA bulk download",
+    source: "ala-download",
+    filters: [
+      'species:"Phascolarctos cinereus"',
+      'cl22:("Queensland" OR "New South Wales" OR "Australian Capital Territory")',
+    ],
+    startDate: "2015-01-01",
+    endDate: "2026-09-30",
+    mintDoi: false,
+  },
 };
 
 export const DEFAULT_HARVEST = "smoke-swift-parrot-2025-01";

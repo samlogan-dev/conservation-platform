@@ -42,12 +42,19 @@ order:
 
 ## Current phase: researcher preview (from Dec 2026)
 
-A hosted, invite-only preview that real researchers can use and comment on. The plan is
-`docs/researcher-preview-plan.md`. **Live since 1 Dec 2026** at
-https://conservation-preview.samlogan.workers.dev, behind Cloudflare Access. How it's hosted, how
-to publish data and deploy, and how to invite people and read feedback are in `docs/deploy.md`.
+A hosted preview that real researchers can use and comment on. The plan is
+`docs/researcher-preview-plan.md`. **Live since 1 Dec 2026**, on the production domain
+https://fieldledger.au since 3 Dec 2026 (the old workers.dev address redirects there). It began
+invite-only behind Cloudflare Access; since 3 Dec 2026 it's **open to everyone, with no sign-in**,
+so everything the site and `/api` serve is public. How it's hosted, how to publish data and
+deploy, and how to read feedback are in `docs/deploy.md`.
 While feedback comes in, prefer work that serves the preview's users over new analysis, and
 treat feedback in `feedback.entries` as the main input to what's built next.
+
+What comes after the preview is `docs/platform-plan.md`: the product shape (organised by species
+and place, flags not verdicts, everything citable and pinned to a run), the data tiers, and
+phases A–F. Its section 6 records decisions already made. Follow them rather than re-opening
+them, unless preview feedback contradicts one.
 
 The data is a **frozen corpus**: ALA bulk download DOI `10.26197/ala.40eee344-07ce-48d2-9ec2-be39574ff4c7`,
 2,108,546 records of nationally threatened taxa, 2015 to end of September 2026. The report month
