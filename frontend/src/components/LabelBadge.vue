@@ -1,21 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { cn } from '@/lib/utils'
 import { toneOf } from '@/lib/insights'
 
+/** A finding's flag as plain coloured text: rust for a signal needing attention, green for recovery. */
 const props = defineProps<{ label: string | null; text?: string }>()
 const tone = computed(() => toneOf(props.label))
 </script>
 
 <template>
   <span
-    :class="cn(
-      'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap',
-      tone === 'alert' && 'bg-alert-soft text-alert',
-      tone === 'good' && 'bg-good-soft text-good',
-      tone === 'neutral' && 'bg-muted text-muted-foreground',
-    )"
+    class="text-sm whitespace-nowrap"
+    :class="tone === 'alert' ? 'text-alert' : tone === 'good' ? 'text-good' : 'text-muted-foreground'"
   >
-    <slot>{{ text ?? label ?? 'not flagged' }}</slot>
+    <slot>{{ text ?? label ?? 'Not flagged' }}</slot>
   </span>
 </template>

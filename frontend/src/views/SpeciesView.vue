@@ -5,6 +5,7 @@ import { portalApi, type SpeciesGroup, type SpeciesQuery } from '@/apis/portal'
 import { GROUP_LABELS, SPECIES_GROUPS, fmt, groupOf, taxonName } from '@/lib/insights'
 import { useAsync } from '@/lib/useAsync'
 import AsyncState from '@/components/AsyncState.vue'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * Every nationally threatened taxon in the corpus, findings or not. Filters live in the URL so a
@@ -79,95 +80,97 @@ function clear() {
 </script>
 
 <template>
-  <div>
-    <h1 class="text-2xl font-semibold">Threatened species</h1>
-    <p class="mt-1 max-w-3xl text-muted-foreground">
-      Every nationally threatened taxon with an occurrence record in the corpus since 2015, whether or not this month’s
-      report flags it. Open a species for its records, map and findings. Taxa with no record at all since 2015 never
-      entered the corpus, so they are not listed here.
-    </p>
+  <div class="pb-16">
+    <PageHeader
+      title="Threatened species"
+      :meta="data ? `${fmt(data.total)} ${data.total === 1 ? 'taxon' : 'taxa'}${anyFilter ? ' match' : ' recorded since 2015'}` : undefined"
+    />
 
-    <div class="mt-6 flex flex-wrap items-center gap-2 text-sm">
-      <label for="species-q" class="sr-only">Search by common or scientific name</label>
-      <input
-        id="species-q"
-        v-model="search"
-        type="search"
-        placeholder="Common or scientific name"
-        class="min-w-0 flex-1 rounded-md border bg-background px-3 py-1 sm:max-w-xs"
-      />
-      <label for="species-group" class="sr-only">Group</label>
-      <select id="species-group" v-model="group" class="rounded-md border bg-background px-2 py-1">
-        <option value="">All groups</option>
-        <option v-for="g in SPECIES_GROUPS" :key="g" :value="g">{{ GROUP_LABELS[g] }}</option>
-      </select>
-      <label for="species-status" class="sr-only">National status</label>
-      <select id="species-status" v-model="status" class="rounded-md border bg-background px-2 py-1">
-        <option value="">Any status</option>
-        <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
-      </select>
-      <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 has-[:checked]:bg-muted">
-        <input v-model="flagged" type="checkbox" class="accent-[var(--brand)]" />
-        Has flags
+    <div class="mt-6 flex flex-wrap items-end gap-3">
+      <div class="flex min-w-0 flex-[1_1_18rem] flex-col gap-1.5">
+        <label for="species-q" class="text-sm text-muted-foreground">Name</label>
+        <input id="species-q" v-model="search" type="search" placeholder="Common or scientific name" class="field w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="species-group" class="text-sm text-muted-foreground">Group</label>
+        <select id="species-group" v-model="group" class="field">
+          <option value="">All groups</option>
+          <option v-for="g in SPECIES_GROUPS" :key="g" :value="g">{{ GROUP_LABELS[g] }}</option>
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="species-status" class="text-sm text-muted-foreground">Status</label>
+        <select id="species-status" v-model="status" class="field">
+          <option value="">Any status</option>
+          <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="species-sort" class="text-sm text-muted-foreground">Sort</label>
+        <select id="species-sort" v-model="sort" class="field">
+          <option v-for="(text, key) in SORTS" :key="key" :value="key">{{ text }}</option>
+        </select>
+      </div>
+      <label class="flex h-11 cursor-pointer items-center gap-2 text-[15px]">
+        <input v-model="flagged" type="checkbox" class="size-4 accent-[var(--brand)]" />
+        Flagged this month
       </label>
-      <label for="species-sort" class="ml-auto text-muted-foreground">Sort</label>
-      <select id="species-sort" v-model="sort" class="rounded-md border bg-background px-2 py-1">
-        <option v-for="(text, key) in SORTS" :key="key" :value="key">{{ text }}</option>
-      </select>
+      <button v-if="anyFilter" type="button" class="link h-11 text-[15px]" @click="clear">Clear</button>
     </div>
 
     <AsyncState :loading="loading && !data" :error="error">
       <template v-if="data">
-        <p class="mt-4 text-sm text-muted-foreground" aria-live="polite">
-          {{ fmt(data.total) }} {{ data.total === 1 ? 'taxon' : 'taxa' }}
-          <button v-if="anyFilter" type="button" class="ml-2 underline hover:text-foreground" @click="clear">Clear filters</button>
-        </p>
-        <div class="mt-2 overflow-x-auto" :class="loading && 'opacity-60'">
-          <table class="w-full text-sm">
-            <thead class="border-b text-left text-muted-foreground">
-              <tr>
-                <th class="px-2 py-2 font-medium">Species</th>
-                <th class="hidden px-2 py-2 font-medium sm:table-cell">Group</th>
-                <th class="px-2 py-2 font-medium">Status</th>
-                <th class="px-2 py-2 text-right font-medium">Records since 2015</th>
-                <th class="hidden px-2 py-2 text-right font-medium md:table-cell">Insights</th>
-                <th class="px-2 py-2 text-right font-medium">Flags</th>
+        <div class="mt-6 overflow-x-auto" :class="loading && 'opacity-60'" aria-live="polite">
+          <table class="w-full border-collapse text-[15px]">
+            <thead>
+              <tr class="border-b border-rule text-left text-[13px] text-muted-foreground">
+                <th scope="col" class="py-2.5 pr-4 font-normal">Species</th>
+                <th scope="col" class="hidden py-2.5 pr-4 font-normal sm:table-cell">Group</th>
+                <th scope="col" class="py-2.5 pr-4 font-normal">Status</th>
+                <th scope="col" class="py-2.5 pr-4 text-right font-normal">Records since 2015</th>
+                <th scope="col" class="py-2.5 text-right font-normal">Flags</th>
               </tr>
             </thead>
-            <tbody class="divide-y">
-              <tr v-for="t in data.items" :key="t.taxon_concept_id" class="hover:bg-muted/50">
-                <td class="px-2 py-2">
-                  <RouterLink :to="`/taxa/${encodeURIComponent(t.taxon_concept_id)}`" class="font-medium hover:underline">
+            <tbody>
+              <tr v-for="t in data.items" :key="t.taxon_concept_id" class="border-b hover:bg-muted/50">
+                <td class="py-3 pr-4">
+                  <RouterLink
+                    :to="`/taxa/${encodeURIComponent(t.taxon_concept_id)}`"
+                    class="font-medium hover:underline"
+                    :class="{ italic: !t.vernacular_name }"
+                  >
                     {{ taxonName(t) }}
                   </RouterLink>
-                  <span v-if="t.vernacular_name && t.scientific_name" class="block text-xs italic text-muted-foreground">{{ t.scientific_name }}</span>
+                  <i v-if="t.vernacular_name && t.scientific_name" class="ml-2 text-sm text-muted-foreground">{{ t.scientific_name }}</i>
                 </td>
-                <td class="hidden px-2 py-2 text-muted-foreground sm:table-cell">{{ GROUP_LABELS[groupOf(t) as SpeciesGroup] ?? '—' }}</td>
-                <td class="px-2 py-2">{{ t.national_status ?? '—' }}</td>
-                <td class="px-2 py-2 text-right tabular-nums">{{ fmt(t.records_since_2015) }}</td>
-                <td class="hidden px-2 py-2 text-right tabular-nums md:table-cell">{{ t.insights ? fmt(t.insights) : '—' }}</td>
-                <td class="px-2 py-2 text-right tabular-nums">
-                  <span v-if="t.flags" class="inline-flex rounded-full bg-alert-soft px-2 py-0.5 text-xs font-medium text-alert">{{ fmt(t.flags) }}</span>
-                  <span v-else class="text-muted-foreground">—</span>
-                </td>
+                <td class="hidden py-3 pr-4 text-muted-foreground sm:table-cell">{{ GROUP_LABELS[groupOf(t) as SpeciesGroup] ?? '—' }}</td>
+                <td class="py-3 pr-4">{{ t.national_status ?? '—' }}</td>
+                <td class="py-3 pr-4 text-right font-mono">{{ fmt(t.records_since_2015) }}</td>
+                <td class="py-3 text-right font-mono" :class="t.flags ? 'text-alert' : 'text-muted-foreground'">{{ t.flags ? fmt(t.flags) : '—' }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p v-if="!data.items.length" class="py-6 text-sm text-muted-foreground">
-          No threatened taxa match these filters.
-        </p>
-        <div v-if="data.total > PAGE" class="mt-4 flex items-center gap-3 text-sm">
-          <button class="btn" :disabled="page === 0" @click="page--">Previous</button>
-          <span>Page {{ page + 1 }} of {{ pages }}</span>
-          <button class="btn" :disabled="page + 1 >= pages" @click="page++">Next</button>
+        <p v-if="!data.items.length" class="py-8 text-[15px] text-muted-foreground">No threatened taxa match these filters.</p>
+        <div v-if="data.total > PAGE" class="mt-6 flex items-center gap-4 text-[15px]">
+          <button class="btn-outline" :disabled="page === 0" @click="page--">Previous</button>
+          <span class="font-mono text-sm text-muted-foreground">{{ page + 1 }} / {{ pages }}</span>
+          <button class="btn-outline" :disabled="page + 1 >= pages" @click="page++">Next</button>
         </div>
-        <p class="mt-6 max-w-3xl text-xs text-muted-foreground">
-          Insights counts every result for the taxon in this report, flagged or not: every taxon with enough records gets a
-          range and a reporting-rate result. Flags counts those that carry a label: silent, evidence gap, regional silence,
-          contraction, expansion, decline or increase. A flag is a signal to look at, not an assessment.
-          <RouterLink to="/methods" class="underline">How each is calculated</RouterLink>.
-        </p>
+        <details class="disclosure mt-8 max-w-3xl">
+          <summary>What’s listed, and what a flag is</summary>
+          <div class="space-y-2 pb-2 pl-6 text-[15px] text-foreground/80">
+            <p>
+              Every nationally threatened taxon with an occurrence record in the corpus since 2015, flagged or not. Taxa with
+              no record at all since 2015 never entered the corpus, so they are not listed.
+            </p>
+            <p>
+              Flags counts this month’s findings for the taxon that carry a label: silent, evidence gap, regional silence,
+              contraction, expansion, decline or increase. A flag is a signal to look at, not an assessment.
+              <RouterLink to="/methods" class="link">How each is calculated</RouterLink>
+            </p>
+          </div>
+        </details>
       </template>
     </AsyncState>
   </div>

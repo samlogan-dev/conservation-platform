@@ -1,229 +1,293 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { portalApi, type Insight, type Summary } from '@/apis/portal'
-import { INSIGHT_META, MIN_TAXA_FOR_BALANCE, fmt, regionBalance } from '@/lib/insights'
+import { insightsCsvUrl, portalApi, type Insight, type InsightQuery, type InsightType, type Summary } from '@/apis/portal'
+import { caveatOf, dayText as day, fmt, methodsHref, pct, pctChange, taxonName } from '@/lib/insights'
 import { useAsync } from '@/lib/useAsync'
 import AsyncState from '@/components/AsyncState.vue'
-import InsightRow from '@/components/InsightRow.vue'
-import RegionMap from '@/components/RegionMap.vue'
-import TimeBars from '@/components/TimeBars.vue'
 import SiteSearch from '@/components/SiteSearch.vue'
-import MethodsLink from '@/components/MethodsLink.vue'
+import FeedbackButton from '@/components/FeedbackButton.vue'
+import LedgerRow from '@/components/LedgerRow.vue'
 
 /**
- * The monthly report: the five insights, each with its headline numbers and the few findings a
- * practitioner should look at first, and the caveats that decide how far each can be trusted.
+ * The monthly report as a ledger: one row per signal with its count and the three findings to look
+ * at first. A row opens in place to a short table of its top findings, with links to the full list,
+ * the method and a CSV. Search leads the page, since most visitors arrive with a species in mind.
  */
+
+type Id = 'silent' | 'range' | 'rate' | 'region' | 'notable'
+
+/** What each ledger row lists: the same filters drive its top findings, its full list and its CSV. */
+const QUERIES: Record<Id, InsightQuery & { type: Exclude<InsightType, 'other'> }> = {
+  silent: { type: 'silent_species', label: 'silent', sort: 'baseline_annual_mean', limit: 5 },
+  range: { type: 'range_change', label: 'contraction', region: 'national', sort: 'aoo_change_reliable', limit: 5 },
+  rate: { type: 'reporting_rate', label: 'decline', region: 'national', sort: 'detection_ratio', limit: 5 },
+  region: { type: 'co_movement', flagged: true, sort: 'p_decline', limit: 10 },
+  notable: { type: 'notable_record', sort: 'distance', limit: 5 },
+}
+const IDS = Object.keys(QUERIES) as Id[]
+
 const { data, loading, error } = useAsync(async () => {
-  const [summary, regions, currency] = await Promise.all([portalApi.summary(), portalApi.regions(), portalApi.currency()])
-  const top = (q: Parameters<typeof portalApi.insights>[0]) => portalApi.insights({ limit: 5, ...q }).then((r) => r.items)
-  const [silent, contraction, decline, coMovement, notable] = await Promise.all([
-    top({ type: 'silent_species', label: 'silent', sort: 'baseline_annual_mean' }),
-    top({ type: 'range_change', label: 'contraction', region: 'national', sort: 'aoo_change_reliable' }),
-    top({ type: 'reporting_rate', label: 'decline', region: 'national', sort: 'detection_ratio' }),
-    top({ type: 'co_movement', flagged: true, sort: 'p_decline', limit: 10 }),
-    top({ type: 'notable_record', sort: 'distance' }),
+  const [summary, ...lists] = await Promise.all([
+    portalApi.summary(),
+    ...IDS.map((id) => portalApi.insights(QUERIES[id]).then((r) => r.items)),
   ])
-  return { summary, regions: regions.regions, currency: currency.months, sections: { silent, contraction, decline, coMovement, notable } as Record<string, Insight[]> }
+  return { summary: summary as Summary, lists: Object.fromEntries(IDS.map((id, k) => [id, lists[k] as Insight[]])) as Record<Id, Insight[]> }
 })
 
-const count = (s: Summary, type: string, label?: string, national?: boolean) =>
+const count = (s: Summary, type: string, labels?: string[], national?: boolean) =>
   s.counts
-    .filter((c) => c.insight_type === type && (label === undefined || c.label === label) && (national === undefined || c.national === national))
+    .filter((c) => c.insight_type === type && (!labels || labels.includes(c.label)) && (national === undefined || c.national === national))
     .reduce((a, c) => a + c.n, 0)
+
+const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}–${w.end.slice(0, 4)}` : '')
+
+type Tone = 'alert' | 'good' | 'ink'
+interface Item {
+  key: number
+  name: string
+  /** The name shown is the scientific one (no common name): set it in italics. */
+  sciOnly: boolean
+  sci: string | null
+  to: string
+  status: string
+  caveat: string | null
+  evidence: string
+  value: string
+  bar: number
+  tone: Tone
+  feedback: { insight_id: number; taxon_concept_id?: string; region?: string; subject: string }
+}
+interface Row {
+  id: Id
+  title: string
+  count: number
+  tone: Tone
+  how: string
+  cols: [string, string]
+  top: { name: string; sciOnly: boolean; value: string }[]
+  items: Item[]
+  all: string
+  methods: string
+  csv: string
+}
+
+const rows = computed<Row[]>(() => {
+  const d = data.value
+  if (!d) return []
+  const s = d.summary
+  const windows = `${yrs(s.run.window_baseline)} against ${yrs(s.run.window_recent)}`
+  const lookback = s.run.params?.silentSpecies?.lookbackMonths ?? 36
+
+  const base = (i: Insight, title: string): Omit<Item, 'evidence' | 'value' | 'bar' | 'tone'> => {
+    const isRegion = i.insight_type === 'co_movement'
+    const name = isRegion ? (i.region ?? '') : taxonName(i)
+    return {
+      key: i.insight_id,
+      name,
+      sciOnly: !isRegion && !i.vernacular_name && !!i.scientific_name,
+      sci: !isRegion && i.vernacular_name ? i.scientific_name : null,
+      to: isRegion ? `/regions/${encodeURIComponent(i.region ?? '')}` : `/taxa/${encodeURIComponent(i.taxon_concept_id ?? '')}`,
+      status: isRegion ? (i.figures.flag === 'co_increase' ? 'Co-increase' : 'Co-decline') : (i.national_status ?? '—'),
+      caveat: caveatOf(i),
+      feedback: {
+        insight_id: i.insight_id,
+        taxon_concept_id: i.taxon_concept_id ?? undefined,
+        region: i.region ?? undefined,
+        subject: `${title}: ${name}`,
+      },
+    }
+  }
+  const top = (items: Item[]) => items.slice(0, 3).map((i) => ({ name: i.name, sciOnly: i.sciOnly, value: i.value }))
+  const links = (id: Id) => ({
+    all: `/insights/${QUERIES[id].type}`,
+    methods: methodsHref(QUERIES[id].type),
+    csv: insightsCsvUrl({ ...QUERIES[id], limit: undefined }),
+  })
+
+  // 1 · Silent
+  const silentMax = Math.max(1, ...d.lists.silent.map((i) => i.figures.months_since_last_record ?? 0))
+  const silent = d.lists.silent.map((i) => ({
+    ...base(i, 'Gone silent'),
+    evidence: day(i.figures.last_record_date),
+    value: `${fmt(i.figures.months_since_last_record)} mo`,
+    bar: (i.figures.months_since_last_record ?? 0) / silentMax,
+    tone: 'alert' as Tone,
+  }))
+
+  // 2 · Range
+  const range = d.lists.range.map((i) => {
+    const a = i.figures.aoo_10km_km2 ?? {}
+    return {
+      ...base(i, 'Range contracting'),
+      evidence: `${fmt(a.baseline)} → ${fmt(a.recent)}`,
+      value: pct(a.change),
+      bar: Math.min(1, Math.abs(a.change ?? 0)),
+      tone: 'alert' as Tone,
+    }
+  })
+
+  // 3 · Reporting rate
+  const rate = d.lists.rate.map((i) => ({
+    ...base(i, 'Recorded less often'),
+    evidence: `${fmt(i.figures.detections?.baseline)} → ${fmt(i.figures.detections?.recent)}`,
+    value: pctChange(i.figures.detection_ratio),
+    bar: Math.min(1, Math.max(0, 1 - (i.figures.detection_ratio ?? 1))),
+    tone: 'alert' as Tone,
+  }))
+
+  // 4 · Co-movement
+  const region = d.lists.region.map((i) => {
+    const f = i.figures
+    const up = f.flag === 'co_increase'
+    const moved = up ? f.increases : f.declines
+    const q = up ? f.q_increase : f.q_decline
+    return {
+      ...base(i, 'Bioregions moving together'),
+      evidence: `${moved} of ${f.taxa_assessed} ${up ? 'up' : 'down'}`,
+      value: `q ${typeof q === 'number' ? q.toFixed(2) : '—'}`,
+      bar: f.taxa_assessed ? moved / f.taxa_assessed : 0,
+      tone: (up ? 'good' : 'alert') as Tone,
+    }
+  })
+
+  // 5 · Notable records
+  const notableMax = Math.max(1, ...d.lists.notable.map((i) => i.figures.max_distance_to_prior_km ?? 0))
+  const notable = d.lists.notable.map((i) => {
+    const km = i.figures.max_distance_to_prior_km
+    return {
+      ...base(i, 'Records out of place'),
+      evidence: i.region ?? '—',
+      value: km === null || km === undefined ? 'no earlier record' : `${fmt(km)} km`,
+      bar: km === null || km === undefined ? 1 : km / notableMax,
+      tone: 'ink' as Tone,
+    }
+  })
+
+  return [
+    {
+      id: 'silent', title: 'Gone silent', tone: 'alert',
+      count: count(s, 'silent_species', ['silent']),
+      how: `No record anywhere in the last ${lookback} months. Listed by how often they were recorded before.`,
+      cols: ['Last record', 'Months since'],
+      items: silent, top: top(silent), ...links('silent'),
+    },
+    {
+      id: 'range', title: 'Range contracting', tone: 'alert',
+      count: count(s, 'range_change', ['contraction'], true),
+      how: `Area of occupancy on the 10 km grid, wild records only, ${windows}.`,
+      cols: ['Area km²', 'Change'],
+      items: range, top: top(range), ...links('range'),
+    },
+    {
+      id: 'rate', title: 'Recorded less often', tone: 'alert',
+      count: count(s, 'reporting_rate', ['decline'], true),
+      how: `How often it turns up where its group is being recorded, ${windows}. Flagged when the 95% interval excludes no change.`,
+      cols: ['Detections', 'Change'],
+      items: rate, top: top(rate), ...links('rate'),
+    },
+    {
+      id: 'region', title: 'Bioregions moving together', tone: 'ink',
+      count: count(s, 'co_movement', ['co_decline', 'co_increase']),
+      how: 'More threatened taxa moved the same way than the national rate predicts. A screening test: q allows for testing every bioregion, and below 0.05 is the stronger signal.',
+      cols: ['Taxa that moved', 'Share, and q'],
+      items: region, top: top(region).map((t, k) => ({ ...t, value: region[k]!.evidence })), ...links('region'),
+    },
+    {
+      id: 'notable', title: 'Records out of place', tone: 'ink',
+      count: count(s, 'notable_record'),
+      how: 'Records far from anywhere the taxon was recorded before. As often an error as a discovery: check before citing.',
+      cols: ['Bioregion', 'Distance from earlier records'],
+      items: notable, top: top(notable), ...links('notable'),
+    },
+  ]
+})
+
+const open = ref<Id | null>(null)
+const toggle = (id: Id) => (open.value = open.value === id ? null : id)
 
 const monthName = computed(() => {
   const m = data.value?.summary.run.report_month
-  return m ? new Date(`${m}-01T00:00:00`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }) : ''
+  return m ? new Date(`${m}-01T00:00:00`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }) : 'This month'
 })
-const balance = computed(() => regionBalance(data.value?.regions ?? []))
-const flagged = computed(() => (data.value?.regions ?? []).filter((r) => r.co_movement?.flag).map((r) => r.region))
-const balanceTip = (name: string) => {
-  const cm = data.value?.regions.find((r) => r.region === name)?.co_movement
-  if (!cm) return `${name}: no taxa assessed`
-  const flag = cm.flag === 'co_decline' ? ' — co-decline' : cm.flag === 'co_increase' ? ' — co-increase' : ''
-  return `${name}: ${cm.declines} declined, ${cm.increases} increased of ${cm.taxa_assessed} taxa${flag}`
-}
-const monthTick = (m: string) => (m.endsWith('-01') ? m.slice(0, 4) : '')
-const currencyPoints = computed(() => (data.value?.currency ?? []).map((m) => ({ x: m.month, y: m.records })))
-const yrs = (w?: { start: string; end: string }) => (w ? `${w.start.slice(0, 4)}–${w.end.slice(0, 4)}` : '')
+const records = computed(() => {
+  const n = data.value?.summary.corpus.analysable_records
+  return n ? `${(n / 1e6).toFixed(2)}M records` : ''
+})
+const toneBar: Record<Tone, string> = { alert: 'bg-alert', good: 'bg-good', ink: 'bg-foreground' }
 </script>
 
 <template>
-  <section class="mb-10">
-    <p class="text-sm font-medium text-brand">Monthly report · researcher preview</p>
-    <h1 class="mt-1 text-3xl font-semibold tracking-tight">
-      Australia’s threatened species<template v-if="monthName"> — {{ monthName }}</template>
-    </h1>
-    <p class="mt-3 max-w-3xl text-lg text-muted-foreground">
-      This report reads the Atlas of Living Australia’s occurrence records for every nationally threatened taxon and picks
-      out what a researcher or practitioner might want to look at this month: species that have gone quiet, ranges and
-      reporting rates that have moved, bioregions where several species moved together, and records that don’t fit. Each
-      finding shows the figures behind it and how it was calculated, and you can comment on any of them. They are signals to
-      check against what you know, not assessments.
-    </p>
-    <div class="mt-5">
-      <SiteSearch size="large" placeholder="Find a species or bioregion, e.g. Regent Honeyeater or Brigalow Belt South" />
+  <section class="pt-6 pb-10 sm:pt-12">
+    <div class="mb-6 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+      <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-[44px]">Find a threatened species or bioregion</h1>
+      <p v-if="data" class="font-mono text-[15px] text-muted-foreground">
+        {{ fmt(data.summary.corpus.taxa) }} taxa · {{ records }}
+      </p>
     </div>
-    <p class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-      <RouterLink to="/species" class="underline">Browse all threatened species</RouterLink>
-      <RouterLink to="/regions" class="underline">Bioregions map</RouterLink>
-      <RouterLink to="/methods" class="underline">How the findings are calculated</RouterLink>
-    </p>
+    <SiteSearch size="large" placeholder="Regent Honeyeater, Brigalow Belt South…" />
   </section>
 
-  <AsyncState :loading="loading" :error="error">
-    <template v-if="data">
-      <section class="mb-8">
-        <h2 class="sr-only">The corpus</h2>
-        <p class="max-w-3xl text-muted-foreground">
-          {{ fmt(data.summary.corpus.taxa) }} nationally listed taxa and {{ fmt(data.summary.corpus.analysable_records) }}
-          occurrence records since 2015, from {{ fmt(data.summary.corpus.datasets) }} datasets aggregated by the Atlas of
-          Living Australia. {{ fmt(data.summary.corpus.statistical_tier) }} taxa have enough records (100+) for the
-          trend and range insights.
-        </p>
-      </section>
+  <section aria-labelledby="ledger-heading" class="pb-16">
+    <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-rule pb-3.5">
+      <h2 id="ledger-heading" class="text-[22px] font-semibold">{{ monthName }}</h2>
+      <p class="text-[15px] text-foreground/80">
+        Signals to check, not listing assessments.
+        <RouterLink to="/methods#caveats" class="text-brand underline-offset-2 hover:underline">Caveats</RouterLink>
+      </p>
+    </div>
 
-      <section class="mb-10 rounded-lg border border-warn/40 bg-warn-soft p-4 text-sm">
-        <h2 class="font-semibold">Read these first</h2>
-        <ul class="mt-2 list-disc space-y-1 pl-5">
-          <li>
-            <strong>Recent months are incomplete.</strong> Datasets reach the Atlas months to a year late (eBird has not
-            loaded 2026). So trends and ranges compare settled windows — {{ yrs(data.summary.run.window_baseline) }}
-            against {{ yrs(data.summary.run.window_recent) }} — and only notable records and silence use the latest months.
-            <div class="mt-2 rounded-md bg-background/70 p-2">
-              <TimeBars
-                :points="currencyPoints"
-                :bands="[
-                  { from: data.summary.run.window_baseline.start.slice(0, 7), to: data.summary.run.window_baseline.end.slice(0, 7), label: 'baseline window' },
-                  { from: data.summary.run.window_recent.start.slice(0, 7), to: data.summary.run.window_recent.end.slice(0, 7), label: 'recent window' },
-                ]"
-                :x-label="monthTick"
-                :height="150"
-                y-label="threatened records"
-              />
-              <p class="text-xs text-muted-foreground">Threatened-species records per month of observation. The fall at the right is records not yet loaded, not animals.</p>
-            </div>
-          </li>
-          <li>
-            <strong>Records measure effort as well as organisms.</strong> Recording roughly doubled between the windows.
-            Reporting rates are read against recording of the same group in the same places; range figures are not, so
-            a contraction while effort rose is the stronger signal.
-          </li>
-          <li>
-            <strong>Fenced havens and reintroductions are excluded</strong> from range and trend figures; every finding
-            carries a data-confidence block (record counts, datasets, sources that stopped).
-          </li>
-          <li>
-            <strong>This flags things to look at; it is not a listing assessment.</strong>
-            <RouterLink to="/methods#caveats" class="underline">All the caveats</RouterLink>.
-          </li>
-        </ul>
-      </section>
-
-      <div class="space-y-10">
-        <!-- #1 -->
-        <section>
-          <header class="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 class="text-xl font-semibold">1 · {{ INSIGHT_META.silent_species.title }}</h2>
-              <p class="text-sm text-muted-foreground">{{ INSIGHT_META.silent_species.question }}</p>
-              <MethodsLink type="silent_species" class="mt-1" />
-            </div>
-            <RouterLink to="/insights/silent_species" class="text-sm underline">All findings</RouterLink>
-          </header>
-          <div class="mb-3 grid grid-cols-3 gap-3">
-            <div class="rounded-lg border p-3"><div class="text-2xl font-semibold">{{ fmt(count(data.summary, 'silent_species', 'silent')) }}</div><div class="text-xs text-muted-foreground">taxa with no record in 36 months</div></div>
-            <div class="rounded-lg border p-3"><div class="text-2xl font-semibold">{{ fmt(count(data.summary, 'silent_species', 'regional_silence')) }}</div><div class="text-xs text-muted-foreground">taxon–bioregion pairs gone quiet while recorded elsewhere</div></div>
-            <div class="rounded-lg border p-3"><div class="text-2xl font-semibold">{{ fmt(count(data.summary, 'silent_species', 'evidence_gap')) }}</div><div class="text-xs text-muted-foreground">recently recorded taxa with under 10 records since 2015</div></div>
+    <AsyncState :loading="loading" :error="error">
+      <LedgerRow
+        v-for="row in rows"
+        :key="row.id"
+        :title="row.title"
+        :count="fmt(row.count)"
+        :tone="row.tone"
+        :top="row.top"
+        :open="open === row.id"
+        @toggle="toggle(row.id)"
+      >
+          <p class="mb-4 max-w-3xl text-[15px] text-muted-foreground">{{ row.how }}</p>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[46rem] border-collapse bg-card text-[15px]">
+              <thead>
+                <tr class="border-b border-rule text-left text-[13px] text-muted-foreground">
+                  <th scope="col" class="px-4 py-2.5 font-normal">{{ row.id === 'region' ? 'Bioregion' : 'Species' }}</th>
+                  <th scope="col" class="py-2.5 pr-4 font-normal">{{ row.id === 'region' ? 'Direction' : 'Status' }}</th>
+                  <th scope="col" class="py-2.5 pr-4 font-normal">{{ row.cols[0] }}</th>
+                  <th scope="col" class="w-72 py-2.5 pr-4 pl-6 font-normal">{{ row.cols[1] }}</th>
+                  <th scope="col" class="py-2.5 pr-4 font-normal"><span class="sr-only">Comment</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="i in row.items" :key="i.key" class="border-b last:border-b-0">
+                  <td class="px-4 py-3.5">
+                    <RouterLink :to="i.to" class="font-medium hover:underline" :class="{ italic: i.sciOnly }">{{ i.name }}</RouterLink>
+                    <i v-if="i.sci" class="ml-1.5 text-sm text-muted-foreground">{{ i.sci }}</i>
+                    <span v-if="i.caveat" class="block text-sm text-alert">{{ i.caveat }}</span>
+                  </td>
+                  <td class="py-3.5 pr-4">{{ i.status }}</td>
+                  <td class="py-3.5 pr-4 font-mono whitespace-nowrap">{{ i.evidence }}</td>
+                  <td class="py-3.5 pr-4 pl-6">
+                    <div class="flex items-center gap-3">
+                      <div class="h-2 flex-1 bg-muted" aria-hidden="true">
+                        <div class="h-2" :class="toneBar[i.tone]" :style="{ width: `${Math.round(i.bar * 100)}%` }" />
+                      </div>
+                      <span class="min-w-[4.5rem] text-right font-mono">{{ i.value }}</span>
+                    </div>
+                  </td>
+                  <td class="py-3.5 pr-4 text-right"><FeedbackButton :context="i.feedback" /></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          <p class="text-xs text-muted-foreground">Silent taxa that used to be recorded most often:</p>
-          <ul class="divide-y"><InsightRow v-for="i in data.sections.silent" :key="i.insight_id" :insight="i" /></ul>
-        </section>
-
-        <!-- #2 -->
-        <section>
-          <header class="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 class="text-xl font-semibold">2 · {{ INSIGHT_META.range_change.title }}</h2>
-              <p class="text-sm text-muted-foreground">{{ INSIGHT_META.range_change.question }}</p>
-              <MethodsLink type="range_change" class="mt-1" />
-            </div>
-            <RouterLink to="/insights/range_change" class="text-sm underline">All taxa</RouterLink>
-          </header>
-          <p class="mb-2 text-sm">
-            <strong>{{ count(data.summary, 'range_change', 'contraction') }}</strong> contractions and
-            <strong>{{ count(data.summary, 'range_change', 'expansion') }}</strong> expansions of 30% or more in area of
-            occupancy (10 km grid), {{ yrs(data.summary.run.window_baseline) }} against {{ yrs(data.summary.run.window_recent) }}.
-            Steepest contractions not explained by a data source stopping:
+          <p class="mt-4 flex flex-wrap gap-x-7 gap-y-1 text-[15px]">
+            <RouterLink :to="row.all" class="text-brand underline underline-offset-2">All {{ fmt(row.count) }}</RouterLink>
+            <RouterLink :to="row.methods" class="text-brand underline underline-offset-2">How this is calculated</RouterLink>
+            <a :href="row.csv" download class="text-brand underline underline-offset-2">CSV</a>
           </p>
-          <ul class="divide-y"><InsightRow v-for="i in data.sections.contraction" :key="i.insight_id" :insight="i" /></ul>
-        </section>
-
-        <!-- #3 -->
-        <section>
-          <header class="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 class="text-xl font-semibold">3 · {{ INSIGHT_META.reporting_rate.title }}</h2>
-              <p class="text-sm text-muted-foreground">{{ INSIGHT_META.reporting_rate.question }}</p>
-              <MethodsLink type="reporting_rate" class="mt-1" />
-            </div>
-            <RouterLink to="/insights/reporting_rate" class="text-sm underline">All taxa</RouterLink>
-          </header>
-          <p class="mb-2 text-sm">
-            Nationally, <strong>{{ count(data.summary, 'reporting_rate', 'decline', true) }}</strong> taxa declined and
-            <strong>{{ count(data.summary, 'reporting_rate', 'increase', true) }}</strong> increased by 30% or more in the share
-            of cell-months with recording of their group that recorded them (95% interval excluding no change). Steepest declines:
-          </p>
-          <ul class="divide-y"><InsightRow v-for="i in data.sections.decline" :key="i.insight_id" :insight="i" /></ul>
-        </section>
-
-        <!-- #4 -->
-        <section>
-          <header class="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 class="text-xl font-semibold">4 · {{ INSIGHT_META.co_movement.title }}</h2>
-              <p class="text-sm text-muted-foreground">{{ INSIGHT_META.co_movement.question }}</p>
-              <MethodsLink type="co_movement" class="mt-1" />
-            </div>
-            <RouterLink to="/regions" class="text-sm underline">All bioregions</RouterLink>
-          </header>
-          <p class="mb-2 text-sm">
-            Bioregions where more threatened taxa moved the same way than the national rate predicts (screening test; q
-            is the false-discovery-adjusted value across bioregions):
-          </p>
-          <div class="mb-3 max-w-2xl">
-            <RegionMap
-              :values="balance"
-              mode="diverging"
-              :outlined="flagged"
-              :tooltip="balanceTip"
-              :legend="['more declines', 'more increases']"
-              :height="380"
-            />
-            <p class="text-xs text-muted-foreground">
-              Shade: reporting-rate increases minus declines, as a share of the threatened taxa assessed in each bioregion
-              (blank under {{ MIN_TAXA_FOR_BALANCE }} taxa). Outlined: flagged co-movement. Click a bioregion for its findings.
-            </p>
-          </div>
-          <ul class="divide-y"><InsightRow v-for="i in data.sections.coMovement" :key="i.insight_id" :insight="i" /></ul>
-        </section>
-
-        <!-- #5 -->
-        <section>
-          <header class="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 class="text-xl font-semibold">5 · {{ INSIGHT_META.notable_record.title }}</h2>
-              <p class="text-sm text-muted-foreground">{{ INSIGHT_META.notable_record.question }}</p>
-              <MethodsLink type="notable_record" class="mt-1" />
-            </div>
-            <RouterLink to="/insights/notable_record" class="text-sm underline">All {{ count(data.summary, 'notable_record') }}</RouterLink>
-          </header>
-          <p class="mb-2 text-xs text-muted-foreground">Records to verify — a far-flung record is as often an error as a discovery. Farthest from earlier records:</p>
-          <ul class="divide-y"><InsightRow v-for="i in data.sections.notable" :key="i.insight_id" :insight="i" /></ul>
-        </section>
-      </div>
-    </template>
-  </AsyncState>
+      </LedgerRow>
+    </AsyncState>
+  </section>
 </template>

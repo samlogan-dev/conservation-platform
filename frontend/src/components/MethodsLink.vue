@@ -11,7 +11,7 @@ defineProps<{ type: InsightType; label?: string; compact?: boolean }>()
 <template>
   <RouterLink
     :to="methodsHref(type)"
-    class="inline-flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
+    class="inline-flex items-center gap-1 text-sm whitespace-nowrap text-brand hover:text-foreground hover:underline"
     :title="compact ? 'How this is calculated' : undefined"
     :aria-label="compact ? 'How this is calculated' : undefined"
   >

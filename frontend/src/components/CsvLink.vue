@@ -9,10 +9,10 @@ defineProps<{ href: string; label?: string }>()
   <a
     :href="href"
     download
-    class="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-sm whitespace-nowrap hover:bg-muted"
+    class="inline-flex items-center gap-1.5 text-[15px] whitespace-nowrap text-brand underline underline-offset-2 hover:text-foreground"
     title="CSV of these findings, with the data citation in its header lines (up to 5,000 rows)"
   >
     <Download class="size-4" aria-hidden="true" />
-    {{ label ?? 'Download CSV' }}
+    {{ label ?? 'CSV' }}
   </a>
 </template>

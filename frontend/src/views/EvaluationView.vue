@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { portalApi } from '@/apis/portal'
 import { fmt } from '@/lib/insights'
 import { useAsync } from '@/lib/useAsync'
+import PageHeader from '@/components/PageHeader.vue'
 import { BRIEFS, BRIEF_TEXT, FINDING_SETS, ci, evaluation as ev, pct, totalRuns, type Mean, type Share } from '@/lib/evaluation'
 
 /**
@@ -76,209 +77,206 @@ const created = new Date(ev.created_at).toLocaleDateString('en-AU', { day: 'nume
 </script>
 
 <template>
-  <div>
-    <RouterLink to="/methods#evaluation" class="text-sm text-muted-foreground hover:underline">← Methods</RouterLink>
-    <p class="mt-2 text-sm font-medium text-brand">Honours research</p>
-    <h1 class="mt-1 text-2xl font-semibold">How this was evaluated</h1>
-    <div class="mt-2 max-w-3xl space-y-2 text-muted-foreground">
-      <p>
-        The platform began as a UTS Honours project asking whether an AI analyst could do this reporting. An AI analyst
-        (Claude) with read-only SQL access to the same database was compared with the calculated pipeline, which is the
-        reference here, not the truth. Each brief was run {{ ev.briefs.guided.runs.length }} times ({{ totalRuns }} runs in all)
-        and scored automatically; a sample of findings and numbers was then checked by hand.
+  <div class="pb-16">
+    <PageHeader
+      title="How this was evaluated"
+      :crumbs="[{ to: '/methods#evaluation', label: 'Methods' }]"
+      :meta="`Honours research, UTS  /  ${totalRuns} AI runs scored  /  summarised ${created}`"
+    >
+      <p class="mt-3 max-w-3xl text-[17px] text-foreground/80">
+        Could an AI analyst do this reporting? Claude, with read-only SQL access to the same database, was compared with the
+        calculated pipeline, which is the reference here, not the truth. The report itself uses the calculated pipeline only.
       </p>
-      <ul class="list-disc space-y-0.5 pl-5 text-sm">
-        <li v-for="k in BRIEFS" :key="k"><strong class="text-foreground capitalize">{{ k }}</strong> brief: {{ BRIEF_TEXT[k] }}.</li>
-      </ul>
-      <p class="text-sm">
-        The report you see uses the calculated pipeline only. The AI arm is not part of the preview.
-      </p>
-    </div>
+    </PageHeader>
 
-    <section class="mt-8">
-      <h2 class="text-lg font-semibold">Results by brief</h2>
-      <div class="mt-2 overflow-x-auto">
-        <table class="w-full min-w-[40rem] text-sm">
-          <thead class="border-b text-left text-muted-foreground">
-            <tr>
-              <th class="px-2 py-2 font-medium">Measure</th>
-              <th v-for="k in BRIEFS" :key="k" class="px-2 py-2 font-medium capitalize">{{ k }}</th>
+    <section class="grid gap-x-10 gap-y-4 border-b py-10 lg:grid-cols-[13.75rem_minmax(0,1fr)]">
+      <h2 class="text-xl font-semibold">What it found</h2>
+      <ul class="max-w-3xl space-y-3 text-[17px]">
+        <li>
+          Given the definitions, it reproduced the figures almost exactly
+          (<span class="font-mono">{{ mean(ev.briefs.guided.reproduction?.figure_agreement, 1) }}</span>). Left to choose its own
+          method, agreement fell to <span class="font-mono">{{ mean(ev.briefs.named.reproduction?.figure_agreement) }}</span>: the
+          definitions, not the analyst, carry the result.
+        </li>
+        <li>
+          Asked an open question, it surfaced about <span class="font-mono">{{ mean(ev.briefs.open.discovery_recall_by_key) }}</span>
+          of the calculated top findings, and different runs reported different taxa. What it did report was well grounded.
+        </li>
+        <li>
+          So the report rests on fixed, versioned definitions, all on <RouterLink to="/methods" class="link">Methods</RouterLink>.
+        </li>
+      </ul>
+    </section>
+
+    <section class="py-10">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 class="text-xl font-semibold">Results by brief</h2>
+        <details class="disclosure">
+          <summary>What each brief asked</summary>
+          <ul class="max-w-xl space-y-1 pb-2 pl-6 text-[15px] text-foreground/80">
+            <li v-for="k in BRIEFS" :key="k"><strong class="font-medium capitalize">{{ k }}:</strong> {{ BRIEF_TEXT[k] }}. Run {{ ev.briefs[k].runs.length }} times.</li>
+          </ul>
+        </details>
+      </div>
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full min-w-[44rem] border-collapse text-[15px]">
+          <thead>
+            <tr class="border-b border-rule text-left text-[13px] text-muted-foreground">
+              <th scope="col" class="py-2.5 pr-4 font-normal">Measure</th>
+              <th v-for="k in BRIEFS" :key="k" scope="col" class="py-2.5 pr-4 font-normal capitalize">{{ k }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y">
-            <tr v-for="r in rows" :key="r.label" class="align-top">
-              <td class="max-w-64 px-2 py-2">
+          <tbody>
+            <tr v-for="r in rows" :key="r.label" class="border-b align-top">
+              <td class="max-w-72 py-3 pr-4">
                 <div class="font-medium">{{ r.label }}</div>
-                <div class="text-xs text-muted-foreground">{{ r.note }}</div>
+                <div class="text-sm text-muted-foreground">{{ r.note }}</div>
               </td>
-              <td v-for="(c, i) in r.cells" :key="i" class="px-2 py-2">
-                <div class="text-base font-semibold tabular-nums">{{ c.v }}</div>
-                <div class="text-xs text-muted-foreground">{{ c.d }}</div>
+              <td v-for="(c, k) in r.cells" :key="k" class="py-3 pr-4">
+                <div class="font-mono text-lg">{{ c.v }}</div>
+                <div class="text-[13px] text-muted-foreground">{{ c.d }}</div>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p class="mt-2 text-xs text-muted-foreground">
-        The open brief was not asked to reproduce the five insights, so reproduction and flag agreement do not apply to it.
-      </p>
+      <p class="mt-3 text-sm text-muted-foreground">The open brief wasn’t asked to reproduce the five findings, so reproduction and flag agreement don’t apply to it.</p>
     </section>
 
-    <section class="mt-10 grid gap-8 lg:grid-cols-2">
-      <div>
-        <h2 class="text-lg font-semibold">Discovery by kind of finding</h2>
-        <p class="text-sm text-muted-foreground">Share of the calculated arm’s top findings of each kind that the AI surfaced, pooled over runs.</p>
-        <div class="mt-2 overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead class="border-b text-left text-muted-foreground">
-              <tr>
-                <th class="px-2 py-1.5 font-medium">Finding</th>
-                <th v-for="k in BRIEFS" :key="k" class="px-2 py-1.5 font-medium capitalize">{{ k }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y">
-              <tr v-for="(text, set) in FINDING_SETS" :key="set">
-                <td class="px-2 py-1.5">{{ text }}</td>
-                <td v-for="k in BRIEFS" :key="k" class="px-2 py-1.5 tabular-nums" :title="shareDetail(ev.briefs[k].discovery_by_set[set]?.by_key)">
-                  {{ share(ev.briefs[k].discovery_by_set[set]?.by_key) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <ul class="mt-3 space-y-0.5 text-sm">
-          <li v-for="d in diffs" :key="d.key">
-            Discovery, {{ d.text.toLowerCase() }}: <strong>+{{ Math.round((ev.discovery_recall_differences[d.key]?.diff ?? 0) * 100) }} percentage points</strong>
-            <span class="text-muted-foreground">(95% CI {{ ci(ev.discovery_recall_differences[d.key]?.ci95) }})</span>
-          </li>
-        </ul>
-      </div>
-
-      <div>
-        <h2 class="text-lg font-semibold">Checked by hand</h2>
-        <p class="text-sm text-muted-foreground">
-          Findings beyond the calculated arm, adjudicated against the records: supported, plausible but not shown, or wrong.
-        </p>
-        <div class="mt-2 overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead class="border-b text-left text-muted-foreground">
-              <tr>
-                <th class="px-2 py-1.5 font-medium">Brief</th>
-                <th class="px-2 py-1.5 font-medium">Checked</th>
-                <th class="px-2 py-1.5 font-medium">Supported</th>
-                <th class="px-2 py-1.5 font-medium">Plausible</th>
-                <th class="px-2 py-1.5 font-medium">Wrong</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y">
-              <tr v-for="k in BRIEFS" :key="k">
-                <td class="px-2 py-1.5 capitalize">{{ k }}</td>
-                <td class="px-2 py-1.5 tabular-nums">{{ ev.adjudication[k].adjudicated }}</td>
-                <td class="px-2 py-1.5 tabular-nums">{{ ev.adjudication[k].supported.k }}</td>
-                <td class="px-2 py-1.5 tabular-nums">{{ ev.adjudication[k].plausible.k }}</td>
-                <td class="px-2 py-1.5 tabular-nums">{{ ev.adjudication[k].wrong.k }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="mt-3 text-sm text-muted-foreground">
-          Numbers that did not re-run from a cited query were traced too: of
-          {{ BRIEFS.reduce((a, k) => a + ev.ungrounded_numbers[k].adjudicated, 0) }} checked,
-          {{ BRIEFS.reduce((a, k) => a + ev.ungrounded_numbers[k].derived.k, 0) }} were derived from cited results,
-          {{ BRIEFS.reduce((a, k) => a + ev.ungrounded_numbers[k].uncited.k, 0) }} came from a query the AI ran but did not cite, and
-          {{ BRIEFS.reduce((a, k) => a + ev.ungrounded_numbers[k].unsupported.k, 0) }} were unsupported.
-        </p>
-      </div>
-    </section>
-
-    <section class="mt-10 max-w-3xl">
-      <h2 class="text-lg font-semibold">What it means for the platform</h2>
-      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
-        <li>
-          Given the definitions, the AI reproduced the calculated figures almost exactly
-          ({{ mean(ev.briefs.guided.reproduction?.figure_agreement, 1) }} of figures). Left to choose its own method, agreement
-          fell to {{ mean(ev.briefs.named.reproduction?.figure_agreement) }}: the definitions, not the analyst, carry the result.
-        </li>
-        <li>
-          Without the five insights to aim at, it surfaced about {{ mean(ev.briefs.open.discovery_recall_by_key) }} of the
-          calculated arm’s top findings, and different runs reported different taxa. What it did report was well grounded
-          and, where checked, mostly supported.
-        </li>
-        <li>
-          So the report is built on fixed, versioned definitions, with every threshold on the
-          <RouterLink to="/methods" class="underline">Methods</RouterLink> page. An “ask a question” feature built on the AI
-          arm may come later, depending on feedback.
-        </li>
-      </ul>
-    </section>
-
-    <section v-if="b" class="mt-10">
-      <h2 class="text-lg font-semibold">The platform against the manual route</h2>
-      <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
-        What reproducing this month’s report by hand would take: ALA’s own search and downloads, one taxon at a time.
-        A model, not a timing: each step counts the fewest queries, downloads, hand joins and calculations it needs, from
-        the corpus’s own counts, and nothing for mistakes or for learning the method (model {{ b.model_version }}).
-      </p>
-      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-lg border p-3"><div class="text-2xl font-semibold">{{ fmt(b.totals.queries) }}</div><div class="text-xs text-muted-foreground">ALA queries</div></div>
-        <div class="rounded-lg border p-3"><div class="text-2xl font-semibold">{{ fmt(b.totals.downloads) }}</div><div class="text-xs text-muted-foreground">record downloads</div></div>
-        <div class="rounded-lg border p-3"><div class="text-2xl font-semibold">{{ fmt(b.totals.joins) }}</div><div class="text-xs text-muted-foreground">hand joins</div></div>
-        <div class="rounded-lg border p-3"><div class="text-2xl font-semibold">{{ fmt(b.totals.computations) }}</div><div class="text-xs text-muted-foreground">calculations</div></div>
-      </div>
-      <p class="mt-2 text-sm">
-        The platform: <strong>no manual steps</strong>; the calculated pipeline takes {{ b.platform.calculated_arm_seconds }} s.
-        Even scripted, the manual route’s requests at ALA’s polite rate take at least {{ b.totals.ala_request_floor_hours }} hours.
-      </p>
-      <details class="mt-2 text-sm">
-        <summary class="cursor-pointer text-muted-foreground">Steps and assumptions</summary>
-        <div class="overflow-x-auto">
-          <table class="mt-2 w-full text-xs">
-            <thead class="border-b text-left text-muted-foreground">
-              <tr><th class="px-2 py-1 font-medium">#</th><th class="px-2 py-1 font-medium">Step</th><th class="px-2 py-1 font-medium">Units</th><th class="px-2 py-1 font-medium">Per unit</th></tr>
-            </thead>
-            <tbody class="divide-y">
-              <tr v-for="s in b.steps" :key="s.step">
-                <td class="px-2 py-1">{{ s.insight }}</td>
-                <td class="px-2 py-1">{{ s.step }}</td>
-                <td class="px-2 py-1 whitespace-nowrap">{{ fmt(s.units) }} {{ s.unit }}</td>
-                <td class="px-2 py-1">{{ perUnit(s.perUnit) }}</td>
-              </tr>
-            </tbody>
-          </table>
+    <div class="border-t">
+      <details class="disclosure border-b py-2">
+        <summary>Discovery by kind of finding</summary>
+        <div class="pb-6 pl-6">
+          <p class="mb-3 text-[15px] text-muted-foreground">Share of the calculated arm’s top findings of each kind that the AI surfaced, pooled over runs.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full max-w-3xl border-collapse text-[15px]">
+              <thead>
+                <tr class="border-b border-rule text-left text-[13px] text-muted-foreground">
+                  <th scope="col" class="py-2.5 pr-4 font-normal">Finding</th>
+                  <th v-for="k in BRIEFS" :key="k" scope="col" class="py-2.5 pr-4 font-normal capitalize">{{ k }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(text, set) in FINDING_SETS" :key="set" class="border-b">
+                  <td class="py-2 pr-4">{{ text }}</td>
+                  <td v-for="k in BRIEFS" :key="k" class="py-2 pr-4 font-mono" :title="shareDetail(ev.briefs[k].discovery_by_set[set]?.by_key)">
+                    {{ share(ev.briefs[k].discovery_by_set[set]?.by_key) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="mt-3 space-y-1 text-[15px]">
+            <li v-for="d in diffs" :key="d.key">
+              {{ d.text }}: <span class="font-mono">+{{ Math.round((ev.discovery_recall_differences[d.key]?.diff ?? 0) * 100) }} pts</span>
+              <span class="text-muted-foreground">(95% CI {{ ci(ev.discovery_recall_differences[d.key]?.ci95) }})</span>
+            </li>
+          </ul>
         </div>
       </details>
-    </section>
 
-    <details class="mt-10 text-sm">
-      <summary class="cursor-pointer text-muted-foreground">The {{ totalRuns }} AI runs</summary>
-      <p class="mt-2 text-xs text-muted-foreground">
-        Scorer {{ ev.scorer_version }}, against calculated run <span class="font-mono">{{ ev.calculated_run_id.slice(0, 8) }}</span>,
-        summarised {{ created }}. The runs themselves are not in the preview database.
-      </p>
-      <div class="mt-2 overflow-x-auto">
-        <table class="w-full text-xs">
-          <thead class="border-b text-left text-muted-foreground">
-            <tr>
-              <th class="px-2 py-1 font-medium">Brief</th>
-              <th class="px-2 py-1 font-medium">Run</th>
-              <th class="px-2 py-1 font-medium">Prompt</th>
-              <th class="px-2 py-1 font-medium">Turns</th>
-              <th class="px-2 py-1 font-medium">Cost</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y">
-            <template v-for="k in BRIEFS" :key="k">
-              <tr v-for="r in ev.briefs[k].runs" :key="r.run_id">
-                <td class="px-2 py-1 capitalize">{{ k }}</td>
-                <td class="px-2 py-1 font-mono">{{ r.run_id.slice(0, 8) }}</td>
-                <td class="px-2 py-1 font-mono">{{ r.prompt_version }}</td>
-                <td class="px-2 py-1">{{ r.turns }}</td>
-                <td class="px-2 py-1">${{ r.cost_usd.toFixed(2) }}</td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-      </div>
-    </details>
+      <details class="disclosure border-b py-2">
+        <summary>Checked by hand</summary>
+        <div class="pb-6 pl-6">
+          <p class="mb-3 text-[15px] text-muted-foreground">Findings beyond the calculated arm, adjudicated against the records.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full max-w-3xl border-collapse text-[15px]">
+              <thead>
+                <tr class="border-b border-rule text-left text-[13px] text-muted-foreground">
+                  <th scope="col" class="py-2.5 pr-4 font-normal">Brief</th>
+                  <th scope="col" class="py-2.5 pr-4 font-normal">Checked</th>
+                  <th scope="col" class="py-2.5 pr-4 font-normal">Supported</th>
+                  <th scope="col" class="py-2.5 pr-4 font-normal">Plausible</th>
+                  <th scope="col" class="py-2.5 pr-4 font-normal">Wrong</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="k in BRIEFS" :key="k" class="border-b font-mono">
+                  <td class="py-2 pr-4 font-sans capitalize">{{ k }}</td>
+                  <td class="py-2 pr-4">{{ ev.adjudication[k].adjudicated }}</td>
+                  <td class="py-2 pr-4">{{ ev.adjudication[k].supported.k }}</td>
+                  <td class="py-2 pr-4">{{ ev.adjudication[k].plausible.k }}</td>
+                  <td class="py-2 pr-4">{{ ev.adjudication[k].wrong.k }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-3 max-w-3xl text-[15px] text-foreground/80">
+            Numbers that didn’t re-run from a cited query were traced too: of
+            {{ BRIEFS.reduce((a, k) => a + ev.ungrounded_numbers[k].adjudicated, 0) }} checked,
+            {{ BRIEFS.reduce((a, k) => a + ev.ungrounded_numbers[k].derived.k, 0) }} were derived from cited results,
+            {{ BRIEFS.reduce((a, k) => a + ev.ungrounded_numbers[k].uncited.k, 0) }} came from a query run but not cited, and
+            {{ BRIEFS.reduce((a, k) => a + ev.ungrounded_numbers[k].unsupported.k, 0) }} were unsupported.
+          </p>
+        </div>
+      </details>
+
+      <details v-if="b" class="disclosure border-b py-2">
+        <summary>The platform against doing it by hand</summary>
+        <div class="max-w-3xl pb-6 pl-6 text-[15px]">
+          <p class="text-foreground/80">
+            Reproducing this month’s report through the Atlas’s own search, one taxon at a time, would take at least:
+          </p>
+          <p class="mt-3 flex flex-wrap gap-x-8 gap-y-2 font-mono">
+            <span>{{ fmt(b.totals.queries) }} queries</span>
+            <span>{{ fmt(b.totals.downloads) }} downloads</span>
+            <span>{{ fmt(b.totals.joins) }} hand joins</span>
+            <span>{{ fmt(b.totals.computations) }} calculations</span>
+          </p>
+          <p class="mt-3 text-foreground/80">
+            The calculated pipeline takes {{ b.platform.calculated_arm_seconds }} s. Even scripted, the manual route’s requests at
+            the Atlas’s polite rate take at least {{ b.totals.ala_request_floor_hours }} hours. A model, not a timing (model
+            {{ b.model_version }}): it counts the fewest steps each insight needs, and nothing for mistakes.
+          </p>
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-rule text-left text-[13px] text-muted-foreground">
+                  <th scope="col" class="py-2.5 pr-4 font-normal">#</th><th scope="col" class="py-2.5 pr-4 font-normal">Step</th><th scope="col" class="py-2.5 pr-4 font-normal">Units</th><th scope="col" class="py-2.5 pr-4 font-normal">Per unit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="s in b.steps" :key="s.step" class="border-b">
+                  <td class="py-1.5 pr-4">{{ s.insight }}</td>
+                  <td class="py-1.5 pr-4">{{ s.step }}</td>
+                  <td class="py-1.5 pr-4 font-mono whitespace-nowrap">{{ fmt(s.units) }} {{ s.unit }}</td>
+                  <td class="py-1.5 pr-4">{{ perUnit(s.perUnit) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+
+      <details class="disclosure border-b py-2">
+        <summary>The {{ totalRuns }} AI runs</summary>
+        <div class="pb-6 pl-6">
+          <p class="mb-3 text-sm text-muted-foreground">
+            Scorer {{ ev.scorer_version }}, against calculated run <span class="font-mono">{{ ev.calculated_run_id.slice(0, 8) }}</span>.
+            The runs themselves are not in the preview database.
+          </p>
+          <div class="overflow-x-auto">
+            <table class="w-full max-w-3xl border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-rule text-left text-[13px] text-muted-foreground">
+                  <th scope="col" class="py-2.5 pr-4 font-normal">Brief</th><th scope="col" class="py-2.5 pr-4 font-normal">Run</th><th scope="col" class="py-2.5 pr-4 font-normal">Prompt</th><th scope="col" class="py-2.5 pr-4 font-normal">Turns</th><th scope="col" class="py-2.5 pr-4 font-normal">Cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="k in BRIEFS" :key="k">
+                  <tr v-for="r in ev.briefs[k].runs" :key="r.run_id" class="border-b font-mono">
+                    <td class="py-1.5 pr-4 font-sans capitalize">{{ k }}</td>
+                    <td class="py-1.5 pr-4">{{ r.run_id.slice(0, 8) }}</td>
+                    <td class="py-1.5 pr-4">{{ r.prompt_version }}</td>
+                    <td class="py-1.5 pr-4">{{ r.turns }}</td>
+                    <td class="py-1.5 pr-4">${{ r.cost_usd.toFixed(2) }}</td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </div>
   </div>
 </template>

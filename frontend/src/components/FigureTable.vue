@@ -21,10 +21,10 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <dl class="grid grid-cols-[minmax(0,14rem)_1fr] gap-x-4 gap-y-1 text-xs">
+  <dl class="grid grid-cols-[minmax(0,14rem)_1fr] gap-x-4 text-sm">
     <template v-for="row in rows" :key="row.key">
-      <dt class="truncate text-muted-foreground" :title="row.key">{{ row.key }}</dt>
-      <dd class="font-mono break-words">{{ row.value }}</dd>
+      <dt class="truncate border-b border-border/70 py-1 text-muted-foreground" :title="row.key">{{ row.key }}</dt>
+      <dd class="border-b border-border/70 py-1 font-mono break-words">{{ row.value }}</dd>
     </template>
   </dl>
 </template>

@@ -4,47 +4,50 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Field Ledger: paper, ink, eucalypt green, rust for signals that need attention. Square corners. */
+  --radius: 0.125rem;
+  --background: #f7f8f5;
+  --foreground: #17201b;
+  --card: #ffffff;
+  --card-foreground: #17201b;
+  --popover: #ffffff;
+  --popover-foreground: #17201b;
+  --primary: #17201b;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0eb;
+  --secondary-foreground: #17201b;
+  --muted: #eef0eb;
+  --muted-foreground: #56605a;
+  --accent: #eef0eb;
+  --accent-foreground: #17201b;
+  --destructive: #a63d1e;
+  --destructive-foreground: #ffffff;
+  --border: #d9ddd6;
+  --input: #d9ddd6;
+  --ring: #1e5a44;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #f7f8f5;
+  --sidebar-foreground: #17201b;
+  --sidebar-primary: #17201b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef0eb;
+  --sidebar-accent-foreground: #17201b;
+  --sidebar-border: #d9ddd6;
+  --sidebar-ring: #1e5a44;
   /* Portal semantics: a signal needing attention, a positive signal, a data caveat, the brand. */
-  --alert: oklch(0.55 0.17 30);
-  --alert-soft: oklch(0.96 0.03 30);
+  --alert: #a63d1e;
+  --alert-soft: #f6e7e1;
   --good: oklch(0.52 0.11 165);
   --good-soft: oklch(0.96 0.03 165);
   --warn: oklch(0.6 0.13 75);
   --warn-soft: oklch(0.97 0.04 85);
-  --brand: oklch(0.42 0.08 155);
+  --brand: #1e5a44;
+  /* Ledger rules: the strong rule under a heading, the hairline between rows. */
+  --rule: #17201b;
 }
 
 .dark {
@@ -87,6 +90,7 @@
   --warn: oklch(0.8 0.12 80);
   --warn-soft: oklch(0.32 0.05 80);
   --brand: oklch(0.75 0.1 155);
+  --rule: oklch(0.985 0 0);
 }
 
 /* The How it works page: the dark theme, on night eucalypt rather than near-black. */
@@ -97,9 +101,13 @@
   --muted-foreground: #93ada3;
   --border: rgb(230 238 232 / 0.1);
   --brand: #84d2a6;
+  --rule: #e6eee8;
 }
 
 @theme inline {
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --color-rule: var(--rule);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -155,9 +163,38 @@
 }
 
 @layer components {
+  /* Buttons: a filled ink button for the one main action, an outlined one for the rest. */
   .btn {
-    @apply inline-flex items-center justify-center rounded-md bg-primary px-3 py-1
-      text-sm font-medium text-primary-foreground transition-colors
-      hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex h-11 items-center justify-center gap-2 bg-primary px-4
+      text-[15px] text-primary-foreground transition-colors
+      hover:bg-primary/85 disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-outline {
+    @apply inline-flex h-11 items-center justify-center gap-2 border border-foreground bg-card px-4
+      text-[15px] text-foreground transition-colors
+      hover:bg-muted disabled:pointer-events-none disabled:opacity-40;
+  }
+  /* A form control in the ledger style: square, ink-edged. */
+  .field {
+    @apply h-11 border border-foreground/60 bg-card px-3 text-[15px] text-foreground placeholder:text-muted-foreground
+      focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand;
+  }
+  /* A plain text link in the brand colour. */
+  .link {
+    @apply text-brand underline underline-offset-2 hover:text-foreground;
+  }
+  /* Disclosure: <details> with a quiet summary that says what opening it gives you. */
+  .disclosure > summary {
+    @apply flex cursor-pointer list-none items-center gap-2 py-2 text-[15px] text-brand hover:text-foreground;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary::before {
+    content: '+';
+    @apply w-4 font-mono text-lg leading-none;
+  }
+  .disclosure[open] > summary::before {
+    content: '−';
   }
 }

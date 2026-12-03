@@ -173,4 +173,74 @@ export const GROUP_LABELS: Record<(typeof SPECIES_GROUPS)[number], string> = {
 /** The corpus, as cited everywhere on the site. */
 export const CORPUS_DOI = '10.26197/ala.40eee344-07ce-48d2-9ec2-be39574ff4c7'
 export const CORPUS_DOI_URL = `https://doi.org/${CORPUS_DOI}`
-export const PLATFORM_CITATION = `Conservation Reporting Platform, researcher preview (December 2026). Data: Atlas of Living Australia occurrence download, DOI ${CORPUS_DOI}.`
+/** How the platform names itself in citations: the site, the species pages and the CSV header lines agree. */
+export const PLATFORM_NAME = 'Field Ledger (fieldledger.au), researcher preview'
+export const PLATFORM_CITATION = `${PLATFORM_NAME} (December 2026). Data: Atlas of Living Australia occurrence download, DOI ${CORPUS_DOI}.`
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "2020-10-28" → "28 Oct 2020", read as written (no time-zone shift). */
+export const dayText = (d?: string | null) => {
+  if (!d) return '—'
+  const [y, m, dd] = d.slice(0, 10).split('-')
+  return `${Number(dd)} ${MONTHS[Number(m) - 1]} ${y}`
+}
+/** "2021-01-19" → "Jan 2021". */
+export const monthText = (d?: string | null) => (d ? `${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : '—')
+
+/**
+ * The one number a finding turns on, short enough to read at a glance in a ledger row
+ * (−66%, 71 mo, 2,742 km, 5 of 13). Everything else waits in the row's details.
+ */
+export function headlineOf(i: Insight): string {
+  const f = i.figures
+  if (isHeadline(i)) return fmt(f.count)
+  switch (i.insight_type) {
+    case 'silent_species':
+      if (f.kind === 'regional_silence') return monthText(f.last_record_date)
+      if (f.kind === 'evidence_gap') return `${fmt(f.records_since_2015)} rec`
+      return f.months_since_last_record !== undefined && f.months_since_last_record !== null ? `${fmt(f.months_since_last_record)} mo` : 'none'
+    case 'range_change':
+      return pct(f.aoo_10km_km2?.change)
+    case 'reporting_rate':
+      return pctChange(f.detection_ratio)
+    case 'co_movement': {
+      const up = f.flag === 'co_increase' || (!f.flag && f.increases > f.declines)
+      return `${up ? f.increases : f.declines} of ${f.taxa_assessed}`
+    }
+    case 'notable_record':
+      return f.max_distance_to_prior_km === null || f.max_distance_to_prior_km === undefined ? 'new' : `${fmt(f.max_distance_to_prior_km)} km`
+    default:
+      return '—'
+  }
+}
+
+/** One plain sentence of evidence behind the headline number. */
+export function evidenceOf(i: Insight): string {
+  const f = i.figures
+  if (isHeadline(i)) return i.summary
+  switch (i.insight_type) {
+    case 'silent_species':
+      if (f.kind === 'regional_silence')
+        return `${fmt(f.baseline_records)} records here in 2015–19, none since ${dayText(f.last_record_date)}. Still recorded elsewhere.`
+      if (f.kind === 'evidence_gap') return `Recorded recently, but only ${fmt(f.records_since_2015)} records since 2015: too few to judge.`
+      return `Last record ${f.last_record_date ? dayText(f.last_record_date) : 'before 2015'}; ${fmt(f.records_since_2015)} records since 2015.`
+    case 'range_change':
+      return `Area of occupancy (10 km grid) ${fmt(f.aoo_10km_km2?.baseline)} → ${fmt(f.aoo_10km_km2?.recent)} km², from ${fmt(f.records?.baseline)} → ${fmt(f.records?.recent)} records.`
+    case 'reporting_rate': {
+      const ci = f.detection_ratio_ci95 ? `95% interval ${pctChange(f.detection_ratio_ci95[0])} to ${pctChange(f.detection_ratio_ci95[1])}; ` : ''
+      const few = i.confidence?.enough_detections === false ? ' Too few detections to call.' : ''
+      return `${ci}${fmt(f.detections?.baseline)} → ${fmt(f.detections?.recent)} detections where its group was recorded.${few}`
+    }
+    case 'co_movement': {
+      const q = f.flag === 'co_increase' ? f.q_increase : f.q_decline
+      return `${f.declines} declined and ${f.increases} increased of ${f.taxa_assessed} taxa assessed${typeof q === 'number' ? `; q ${q < 0.01 ? q.toFixed(3) : q.toFixed(2)}` : ''}.`
+    }
+    case 'notable_record': {
+      const why = (f.reasons ?? []).map(reasonText).join(', ')
+      const n = f.records ?? 1
+      return `${fmt(n)} record${n === 1 ? '' : 's'}${i.region ? ` in ${i.region}` : ''}${why ? `: ${why}` : ''}${f.managed_records ? `; ${fmt(f.managed_records)} from a managed population` : ''}.`
+    }
+    default:
+      return i.summary
+  }
+}

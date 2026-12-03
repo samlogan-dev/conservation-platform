@@ -127,11 +127,11 @@ const browseTo = computed(() => ({ path: '/species', query: trimmed.value ? { q:
 </script>
 
 <template>
-  <div class="relative w-full" :class="props.size === 'large' ? 'max-w-2xl' : ''">
+  <div class="relative w-full">
     <label :for="`${id}-input`" class="sr-only">Search threatened species or bioregions</label>
     <Search
       class="pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground"
-      :class="props.size === 'large' ? 'left-3.5 size-5' : 'left-2.5 size-4'"
+      :class="props.size === 'large' ? 'left-4 size-5 text-foreground' : 'left-3 size-4'"
       aria-hidden="true"
     />
     <input
@@ -147,8 +147,8 @@ const browseTo = computed(() => ({ path: '/species', query: trimmed.value ? { q:
       :aria-controls="listId"
       :aria-activedescendant="active >= 0 ? optionId(active) : undefined"
       :placeholder="props.placeholder"
-      class="w-full rounded-md border bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-brand"
-      :class="props.size === 'large' ? 'py-3 pr-4 pl-11 text-base shadow-sm' : 'py-1.5 pr-3 pl-8 text-sm'"
+      class="w-full rounded-none bg-card text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      :class="props.size === 'large' ? 'h-16 border-[1.5px] border-foreground pr-4 pl-12 text-lg' : 'h-10 border border-foreground/60 pr-3 pl-9 text-[15px]'"
       @keydown="onKey"
       @focus="open = true"
       @click="open = true"
@@ -156,15 +156,15 @@ const browseTo = computed(() => ({ path: '/species', query: trimmed.value ? { q:
     />
     <div
       v-show="showList"
-      class="absolute top-full right-0 left-0 z-40 mt-1 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg"
+      class="absolute top-full right-0 left-0 z-40 mt-1 overflow-hidden border border-foreground/60 bg-popover text-popover-foreground shadow-md"
       :class="props.size === 'compact' ? 'sm:left-auto sm:w-[26rem]' : ''"
     >
       <ul :id="listId" role="listbox" aria-label="Search results" class="max-h-[min(28rem,70vh)] overflow-y-auto py-1">
         <template v-for="(o, i) in options" :key="o.key">
-          <li v-if="i === 0 && o.kind === 'taxon'" role="presentation" class="px-3 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <li v-if="i === 0 && o.kind === 'taxon'" role="presentation" class="px-3 pt-2 pb-0.5 text-xs text-muted-foreground">
             Species
           </li>
-          <li v-if="i === taxaCount && o.kind === 'region'" role="presentation" class="px-3 pt-2 pb-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <li v-if="i === taxaCount && o.kind === 'region'" role="presentation" class="px-3 pt-2 pb-0.5 text-xs text-muted-foreground">
             Bioregions
           </li>
           <li
