@@ -2,9 +2,34 @@
 <html lang="en-AU">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Field Ledger · threatened species reporting</title>
+    <!-- Icons: favicon.ico for Google Search and older browsers, favicon.svg for tabs (follows
+         light/dark), the touch icon and manifest for home screens. Drawn by the mark in logo.svg. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#f7f8f5" />
+    <!-- Site name and logo for search results. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Field Ledger",
+            "url": "https://fieldledger.au/"
+          },
+          {
+            "@type": "Organization",
+            "name": "Field Ledger",
+            "url": "https://fieldledger.au/",
+            "logo": "https://fieldledger.au/logo-512.png"
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

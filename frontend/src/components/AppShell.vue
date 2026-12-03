@@ -37,11 +37,13 @@ watch(() => route.fullPath, () => (menuOpen.value = false))
     <header class="z-30 border-b bg-background/95 backdrop-blur" :class="fullBleed ? '' : 'sticky top-0'">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 sm:px-8">
         <RouterLink to="/" class="flex items-baseline gap-2.5 whitespace-nowrap">
-          <svg class="size-5 self-center text-brand" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-            <rect x="2" y="2" width="18" height="18" />
-            <line x1="2" y1="8" x2="20" y2="8" />
-            <line x1="2" y1="14" x2="20" y2="14" />
-            <line x1="8" y1="2" x2="8" y2="20" />
+          <!-- The mark: Australia in grid cells, one cell flagged. Same drawing as public/logo.svg. -->
+          <svg class="h-6 w-auto self-center" viewBox="0 0 17 15" aria-hidden="true">
+            <path
+              class="fill-foreground"
+              d="M13 0h1v1h-1zM7 1h2v1h-2zM13 1h1v1h-1zM6 2h4v1h-4zM12 2h2v1h-2zM4 3h6v1h-6zM12 3h3v1h-3zM2 4h13v1h-13zM1 5h14v1h-14zM0 6h16v1h-16zM0 7h16v1h-16zM0 8h17v1h-17zM0 9h17v1h-17zM1 10h6v1h-6zM9 10h6v1h-6zM16 10h1v1h-1zM2 11h4v1h-4zM10 11h1v1h-1zM12 11h4v1h-4zM13 12h3v1h-3zM13 14h2v1h-2z"
+            />
+            <path class="fill-alert" d="M15 10h1v1h-1z" />
           </svg>
           <span class="text-lg font-semibold">Field Ledger</span>
         </RouterLink>
