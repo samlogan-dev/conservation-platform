@@ -24,8 +24,12 @@ const props = withDefaults(
     blankLabel?: string
     link?: boolean
     height?: number
+    /** Fill for regions without a value (the land itself, on a map that's mostly unshaded). */
+    blankFill?: string
+    /** Region border colour; defaults to the border token. */
+    stroke?: string
   }>(),
-  { mode: 'sequential', tone: 'brand', outlined: () => [], link: true, height: 420, blankLabel: 'not assessed' },
+  { mode: 'sequential', tone: 'brand', outlined: () => [], link: true, height: 420, blankLabel: 'not assessed', blankFill: 'var(--muted)' },
 )
 
 const router = useRouter()
@@ -65,7 +69,7 @@ const maxValue = computed(
 
 function fill(name: string): string {
   const v = props.values[name]
-  if (typeof v !== 'number') return 'var(--muted)'
+  if (typeof v !== 'number') return props.blankFill
   if (props.mode === 'diverging') {
     const t = Math.max(-1, Math.min(1, v))
     if (Math.abs(t) < 1e-9) return 'var(--card)'
@@ -108,9 +112,8 @@ const open = (name: string) => props.link && router.push(`/regions/${encodeURICo
           v-for="s in shapes"
           :key="s.name"
           :d="s.d"
-          :style="{ fill: fill(s.name) }"
-          class="stroke-border"
-          :class="link && 'cursor-pointer hover:opacity-80'"
+          :style="{ fill: fill(s.name), stroke: stroke }"
+          :class="[!stroke && 'stroke-border', link && 'cursor-pointer hover:opacity-80']"
           stroke-width="0.6"
           @mousemove="move($event, s.name)"
           @click="open(s.name)"

@@ -2,12 +2,13 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { insightsCsvUrl, portalApi, type Insight, type InsightQuery, type InsightType, type Summary } from '@/apis/portal'
-import { caveatOf, dayText as day, fmt, methodsHref, pct, pctChange, taxonName } from '@/lib/insights'
+import { MIN_TAXA_FOR_BALANCE, caveatOf, dayText as day, fmt, methodsHref, pct, pctChange, regionBalance, taxonName } from '@/lib/insights'
 import { useAsync } from '@/lib/useAsync'
 import AsyncState from '@/components/AsyncState.vue'
 import SiteSearch from '@/components/SiteSearch.vue'
 import FeedbackButton from '@/components/FeedbackButton.vue'
 import LedgerRow from '@/components/LedgerRow.vue'
+import RegionMap from '@/components/RegionMap.vue'
 
 /**
  * The monthly report as a ledger: one row per signal with its count and the three findings to look
@@ -34,6 +35,17 @@ const { data, loading, error } = useAsync(async () => {
   ])
   return { summary: summary as Summary, lists: Object.fromEntries(IDS.map((id, k) => [id, lists[k] as Insight[]])) as Record<Id, Insight[]> }
 })
+
+// The map in the top section: its own request, so neither it nor the ledger waits on the other.
+const regions = useAsync(() => portalApi.regions())
+const balance = computed(() => regionBalance(regions.data.value?.regions ?? []))
+const together = computed(() => (regions.data.value?.regions ?? []).filter((r) => r.co_movement?.flag).map((r) => r.region))
+function regionTip(name: string) {
+  const cm = regions.data.value?.regions.find((r) => r.region === name)?.co_movement
+  if (!cm) return `${name}: no threatened taxa with enough records`
+  const flag = cm.flag === 'co_decline' ? '. Moved together: down' : cm.flag === 'co_increase' ? '. Moved together: up' : ''
+  return `${name}: ${cm.declines} recorded less often, ${cm.increases} more often, of ${cm.taxa_assessed}${flag}`
+}
 
 const count = (s: Summary, type: string, labels?: string[], national?: boolean) =>
   s.counts
@@ -218,14 +230,37 @@ const toneBar: Record<Tone, string> = { alert: 'bg-alert', good: 'bg-good', ink:
 </script>
 
 <template>
-  <section class="pt-6 pb-10 sm:pt-12">
-    <div class="mb-6 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+  <section class="grid items-center gap-x-14 gap-y-8 pt-6 pb-12 sm:pt-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+    <div>
       <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-[44px]">Find a threatened species or bioregion</h1>
-      <p v-if="data" class="font-mono text-[15px] text-muted-foreground">
-        {{ fmt(data.summary.corpus.taxa) }} taxa · {{ records }}
+      <p class="mt-4 mb-7 font-mono text-[15px] text-muted-foreground">
+        <template v-if="data">{{ fmt(data.summary.corpus.taxa) }} taxa · {{ records }} · {{ monthName }}</template>&#8203;
       </p>
+      <SiteSearch size="large" placeholder="Regent Honeyeater, Brigalow Belt South…" />
     </div>
-    <SiteSearch size="large" placeholder="Regent Honeyeater, Brigalow Belt South…" />
+
+    <figure class="m-0">
+      <RegionMap
+        :values="balance"
+        mode="diverging"
+        :outlined="together"
+        :tooltip="regionTip"
+        :height="470"
+        blank-fill="#e8dfcb"
+        stroke="var(--background)"
+      />
+      <figcaption class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-muted-foreground">
+        <span class="flex items-center gap-1.5"><span class="size-3 bg-alert/70" aria-hidden="true" />More species recorded less often</span>
+        <span class="flex items-center gap-1.5"><span class="size-3 bg-good/70" aria-hidden="true" />More recorded more often</span>
+        <span class="flex items-center gap-1.5"><span class="size-3 border-[1.5px] border-foreground" aria-hidden="true" />Moved together</span>
+        <span class="flex items-center gap-1.5"><span class="size-3 bg-[#e8dfcb]" aria-hidden="true" />Too few to assess</span>
+        <RouterLink to="/regions" class="link sm:ml-auto">Explore bioregions</RouterLink>
+      </figcaption>
+      <p class="sr-only">
+        Bioregions shaded by threatened taxa recorded more often minus those recorded less often, 2017–19 against 2022–24,
+        as a share of those assessed; blank under {{ MIN_TAXA_FOR_BALANCE }} taxa. Select a bioregion to open it.
+      </p>
+    </figure>
   </section>
 
   <section aria-labelledby="ledger-heading" class="pb-16">
